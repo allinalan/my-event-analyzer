@@ -1,0 +1,12 @@
+{
+  "name": "my-event-analyzer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A free event sales analyzer for any events coordinator. No server, no build step.",
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\"",
+    "test:browser": "for t in tests/browser/*.cjs; do case $t in */serve.cjs|*/fake-google.cjs|*/made-files.cjs) ;; *) node $t || exit 1 ;; esac; done",
+    "start": "node -e \"require('./tests/browser/serve.cjs').serve().then(s=>console.log(s.url))\""
+  }
+}

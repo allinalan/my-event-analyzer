@@ -1,0 +1,100 @@
+// The pieces every screen shares.
+import { html, render, useState, useEffect, useRef } from '../../vendor/preact-htm.js';
+import { closed } from '../numbers.js';
+
+export { html, render, useState, useEffect, useRef };
+
+export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const money = (n) => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+export const signed = (n) => (n < 0 ? '−$' : '+$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+/** "+5.6%", or null when there is nothing to compare with. */
+export const pct = (now, before) => {
+  if (!(before > 0)) return null;
+  const p = (now / before - 1) * 100;
+  return (p < 0 ? '−' : '+') + Math.abs(p).toFixed(1) + '%';
+};
+export const count = (n, one, many = one + 's') => n.toLocaleString('en-US') + ' ' + (n === 1 ? one : many);
+
+const Logo = () => html`<svg width="36" height="36" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#101828" /><rect x="7" y="17" width="4" height="8" rx="1.3" fill="#E4620D" /><rect x="14" y="12" width="4" height="13" rx="1.3" fill="#E4620D" /><rect x="21" y="7" width="4" height="18" rx="1.3" fill="#E4620D" /></svg>`;
+export const Tick = () => html`<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#067647" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>`;
+
+export const Button = ({ kind = '', children, ...rest }) => html`<button type="button" class=${('btn ' + kind).trim()} ...${rest}>${children}</button>`;
+
+export const Header = ({ app, end }) => html`<header class="top">
+  <a class="brand" href="#seasons"><${Logo} /><span>Event Analyzer</span></a>
+  <${Nav} app=${app} />
+  <div class="end">${end}</div>
+</header>`;
+
+/** This computer's day, YYYY-MM-DD. */
+export const today = () => { const d = new Date(), two = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
+/** The seasons here, newest first. */
+export const yearsOf = (state) => Object.keys(state.seasons).map(Number).filter((y) => Object.values(state.events).some((e) => e.year === y)).sort((a, b) => b - a);
+/** The season to open first: the newest with a month behind it. In January that is last year, not the one that just began. */
+export const leadOf = (state) => { const all = yearsOf(state); return all.find((y) => closed(state, y) > 0) ?? all[0]; };
+/** The season the address asks for, or the one to open first. */
+export const yearAt = (app) => { const asked = Number(app.at[1]); return yearsOf(app.state).includes(asked) ? asked : leadOf(app.state); };
+/** One tap to another season, on the same screen. */
+export const Years = ({ app, year }) => html`<nav class="seg" aria-label="Season">${yearsOf(app.state).map((y) => html`<a key=${y} href=${`#${app.at[0]}/${y}`} aria-current=${y === year ? 'page' : null}>${y}</a>`)}</nav>`;
+/** "Jan to Nov", or "" for a whole year. */
+export const span = (upTo) => (upTo === 12 ? '' : upTo === 1 ? 'Jan' : `Jan to ${MONTHS[upTo - 1]}`);
+
+const Nav = ({ app }) => {
+  const years = app.state ? yearsOf(app.state) : [];
+  if (!years.length || !app.begun()) return null; // first things first
+  const here = app.at[0] || 'seasons', y = yearAt(app);
+  return html`<nav class="seg main-nav" aria-label="Main">${[['seasons', 'My seasons'], [`season/${y}`, 'Overview'], [`shows/${y}`, 'By event'], [`campaigns/${y}`, 'Campaigns'], ['rules', 'Rules']].map(([to, name]) => html`<a key=${name} href=${'#' + to} aria-current=${here === to.split('/')[0] ? 'page' : null}>${name}</a>`)}</nav>`;
+};
+
+/** A question or a warning at the top of the page. */
+export const Notice = ({ title, text, children }) => html`<section class="ask" role="alert"><div class="card warn split mid"><div><h2>${title}</h2><p class="muted">${text}</p></div>${children && html`<div class="line">${children}</div>`}</div></section>`;
+
+/** A button that picks a file. */
+export const FilePick = ({ label, say = label, accept, multiple, onFiles, kind = '' }) => html`<label class=${('btn pick ' + kind).trim()}><span>${label}</span>
+  <input type="file" accept=${accept} multiple=${multiple} aria-label=${say} onChange=${(e) => { const files = [...e.target.files]; e.target.value = ''; if (files.length) onFiles(files); }} /></label>`;
+export const Backup = ({ app, kind }) => html`<${FilePick} label="Open a backup file" accept=".json,application/json" kind=${kind} onFiles=${([f]) => app.openBackup(f)} />`;
+
+export const Title = ({ children, lead, end }) => html`<div class="split"><div><h1 tabindex="-1">${children}</h1>${lead && html`<p class="lead">${lead}</p>`}</div>${end}</div>`;
+
+export const Footer = () => html`<footer>A free gift from Alan Hernandez. Not made by Vector Marketing or CUTCO. <a href="privacy.html">Privacy</a></footer>`;
+
+/** ▲ +5.6% in green, ▼ −3.1% in red, "Same" when nothing moved, nothing when there is nothing to compare. */
+export const Change = ({ now, before, than }) => {
+  const p = pct(now, before);
+  if (p && now === before) return html`<span class="muted">Same${than && ` as ${than}`}</span>`;
+  return p && html`<span class=${now > before ? 'up' : 'down'}>${now > before ? '▲' : '▼'} ${p}</span>`;
+};
+
+/** What an event can be when it isn't a show. */
+export const NOT_SHOWS = [{ id: 'service', name: 'Service event' }, { id: 'realtor', name: 'Realtor' }, { id: 'mall', name: 'Mall' }, { id: 'other', name: 'Something else' }];
+
+const shade = (i, n) => (i === n - 1 ? 'last' : i);
+/** How strong a level looks: the best is the darkest, the last is plain. */
+export const levelClass = (i, n) => `level l${shade(i, n)}`;
+/** One tap picks a level. levels: [{ id, name }], best first; more: other choices, such as "Not a show". */
+export const LevelPicker = ({ levels, value, onPick, label, more = [] }) => html`<div class="seg levels" role="group" aria-label=${label}>
+  ${levels.map((l, i) => html`<button type="button" key=${l.id} class=${levelClass(i, levels.length)} aria-pressed=${value === l.id ? 'true' : 'false'} onClick=${() => onPick(l.id)}>${l.name}</button>`)}
+  ${more.map((l) => html`<button type="button" key=${l.id} class="level other" aria-pressed=${value === l.id ? 'true' : 'false'} onClick=${() => onPick(l.id)}>${l.name}</button>`)}
+</div>`;
+/** "Mar · about $18,900", or "10 times a year · about $900 each". */
+export const about = (show) => { const x = money(show.x >= 1000 ? Math.round(show.x / 100) * 100 : show.x); return show.n > 1 ? `${show.n} times a year · about ${x} each` : `${MONTHS[show.month]} · about ${x}`; };
+/** A show and its level, one line of a list. */
+export const Row = ({ name, sub, children }) => html`<div class="row"><div class="who"><div class="strong">${name}</div>${sub && html`<div class="muted small">${sub}</div>`}</div>${children}</div>`;
+/** The first few of a long list, and a button for the rest. */
+export const Few = ({ all, first = 8, draw }) => {
+  const [open, setOpen] = useState(false), hidden = all.length - first;
+  return html`${(open ? all : all.slice(0, first)).map(draw)}${!open && hidden > 0 && html`<div class="row"><${Button} onClick=${() => setOpen(true)}>Show ${hidden} more<//></div>`}`;
+};
+export const day = (d) => `${MONTHS[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8))}`;
+
+/** Twelve months, this season beside the last. Drawn as SVG so the page needs no inline styles. */
+export const Bars = ({ months, before, height = 180 }) => {
+  const most = Math.max(1, ...months, ...(before || [])), w = 480, step = w / 12, bar = before ? 12 : 16;
+  const col = (v, x, fill) => { const h = Math.max(0, (v / most) * height); return h > 0 && html`<rect x=${x} y=${height - h} width=${bar} height=${h} rx="3" fill=${fill} />`; };
+  return html`<div class="chart" aria-hidden="true"><svg viewBox=${`0 0 ${w} ${height}`} width="100%">
+    ${months.map((v, i) => { const mid = step * i + step / 2; return html`<g key=${i}>${before && col(before[i], mid - bar - 1, '#94A0B2')}${col(v, before ? mid + 1 : mid - bar / 2, '#C2410C')}</g>`; })}
+  </svg><div class="letters">${MONTHS.map((m) => html`<span key=${m}>${m[0]}</span>`)}</div></div>`;
+};
+
+const Swatch = ({ fill }) => html`<svg width="12" height="12" aria-hidden="true"><rect width="12" height="12" rx="3" fill=${fill} /></svg>`;
+export const Keys = ({ now, before }) => html`<div class="keys"><span><${Swatch} fill="#C2410C" />${now}</span>${before && html`<span><${Swatch} fill="#94A0B2" />${before}</span>`}</div>`;

@@ -1,1 +1,23 @@
-# my-event-analyzer
+# My Event Analyzer
+
+A free site for events coordinators. Drop in VectorConnect's Event Sales export, tap through about ten shows, and every
+season stays saved in your own Google Drive (or on your own computer).
+
+- **Nobody else sees your numbers.** There is no server. The page can only talk to Google, and only to files it made itself.
+- **No AI, no visitor counter, nothing to install.**
+- It never signs in to VectorConnect. You export the file yourself.
+
+A free gift from Alan Hernandez. Not made by Vector Marketing or CUTCO.
+
+## For whoever works on it
+
+Plain HTML, CSS and JavaScript. No build step: what is in this folder is what runs.
+
+```bash
+npm test                # the rules and the math
+npm run test:browser    # the screens, in Chromium (needs Playwright)
+npm start               # opens a local copy
+```
+
+`src/` does the work and knows nothing about the screen. `src/ui/` draws it. Never commit anyone's export; tests use
+made-up shows. Libraries are kept in `vendor/` with their licenses, never loaded from somewhere else.

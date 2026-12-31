@@ -1,0 +1,26 @@
+'use strict';
+const assert = require('assert'), { open, run } = require('./serve.cjs');
+const checks = {};
+for (const width of [1280, 375]) checks[`the start page at ${width} wide`] = async ({ browser, site }) => {
+  const page = await open(browser, site.url, { width });
+  await page.waitForSelector('h1', { timeout: 5000 });
+  assert.equal(await page.textContent('h1'), 'See your whole show season in one place');
+  assert.ok(await page.getByRole('button', { name: 'Start my copy' }).isVisible());
+  assert.match(await page.textContent('footer'), /A free gift from Alan Hernandez\. Not made by Vector Marketing or CUTCO\./);
+  assert.equal(await page.evaluate(() => fetch('https://example.com').then(() => 'open', () => 'blocked')), 'blocked');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways scroll');
+  const small = await page.$$eval('button, a[href]', (all) => all.filter((b) => b.offsetParent && !b.closest('p, footer') && b.getBoundingClientRect().height < 44).map((b) => b.textContent));
+  assert.deepEqual(small, [], 'every button is at least 44 tall');
+  assert.deepEqual(page.problems, []);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/start-${width}.png`, fullPage: true });
+};
+Object.assign(checks, {
+  'the privacy page: one tap from every screen, and it says what is kept and where': async ({ browser, site }) => {
+    for (const width of [1280, 375]) {
+      const page = await open(browser, site.url, { width }); await page.getByRole('link', { name: 'Privacy' }).click(); await page.getByRole('heading', { level: 1, name: 'What this keeps, and where' }).waitFor();
+      const text = await page.textContent('body'); for (const say of ['Alan never gets your numbers', 'My Event Analyzer.json', 'only the file it made', 'myaccount.google.com/connections', 'A free gift from Alan Hernandez. Not made by Vector Marketing or CUTCO.']) assert.ok(text.includes(say), say);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); assert.equal(await page.locator('script').count(), 0); await page.getByRole('link', { name: 'Back to the analyzer' }).click(); await page.getByRole('button', { name: 'Start my copy' }).waitFor(); assert.deepEqual(page.problems, []);
+    }
+  },
+});
+run('start', checks);
