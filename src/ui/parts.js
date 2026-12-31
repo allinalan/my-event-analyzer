@@ -1,8 +1,9 @@
 // The pieces every screen shares.
 import { html, render, useState, useEffect, useRef } from '../../vendor/preact-htm.js';
-import { closed, industryIn, seasonYears } from '../numbers.js';
+import { closed, seasonYears } from '../numbers.js';
 import { divOfKey } from '../shows.js';
-import { showIndustry } from '../state.js';
+import { countIndustry } from '../state.js';
+import { industrySum } from '../review.js';
 
 export { html, render, useState, useEffect, useRef };
 
@@ -48,10 +49,22 @@ export const listed = (names) => (names.length < 2 ? names.join('') : `${names.s
 const DivisionRow = ({ app }) => app.state.divisions.length > 1 && html`<div class="line divs" role="group" aria-label="Division"><span class="muted" aria-hidden="true">Division</span><div class="chips">
   ${[{ id: null, name: `All ${app.state.divisions.length}` }, ...app.state.divisions].map((d) => html`<button type="button" class="chip" key=${d.id} aria-pressed=${(app.div ?? null) === d.id ? 'true' : 'false'} onClick=${() => app.pick(d.id)}>${d.id ? divName(app.state, d.id) : d.name}</button>`)}</div></div>`;
 
-/** Industry events in the numbers, or out of them. Only there for someone who has any. */
-const IndustrySwitch = ({ app }) => { const st = app.state, on = st.industry; return industryIn(st) && html`<button type="button" class="switch" role="switch" aria-checked=${on ? 'true' : 'false'} onClick=${() => app.change((s) => showIndustry(s, !on))}><i aria-hidden="true"></i><span><strong>Industry events</strong> <span class="muted">${on ? 'are counted' : 'are left out of every number'}</span></span></button>`; };
+const COUNT = [['all', 'All'], ['some', 'Some'], ['none', 'None']];
+/** "3 of 19 industry events count in 2026.", or nothing when all of them do. For the paper report too. */
+export function industrySay(app, year) {
+  const which = app.state.industry, sum = which !== 'all' && industrySum(app.whole(), year);
+  return !sum || !sum.all ? '' : !sum.on ? 'No industry events are counted.' : `${sum.on} of ${count(sum.all, 'industry event')} ${sum.on === 1 ? 'is' : 'are'} counted.`;
+}
+/** Industry events: all of them count, some, or none. Only there for someone who has any. */
+const IndustryPick = ({ app }) => {
+  const st = app.state, y = yearAt(app), sum = industrySum(app.whole(), y); if (!sum) return null;
+  const some = st.industry === 'some', set = (which) => { app.change((s) => countIndustry(s, which)); };
+  return html`<div class="line divs"><span class="muted" id="count-industry">Industry events</span><div class="seg" role="group" aria-labelledby="count-industry">${COUNT.map(([id, name]) => html`<button type="button" key=${id} aria-pressed=${st.industry === id ? 'true' : 'false'} onClick=${() => set(id)}>${name}</button>`)}</div>
+    ${st.industry !== 'all' && html`<span class="muted small">${sum.on ? `${sum.on} of ${sum.all} counted` : 'None counted'}</span>`}
+    ${some && html`<${Button} kind="link" onClick=${() => { app.toIndustry = true; app.go(`shows/${y}`); }}>${sum.fresh ? `Pick which ones (${sum.fresh} new)` : 'Pick which ones'}<//>`}</div>`;
+};
 /** What every screen counts: which divisions, and industry events or not. */
-export const Divisions = ({ app }) => html`<${DivisionRow} app=${app} /><${IndustrySwitch} app=${app} />`;
+export const Divisions = ({ app }) => html`<${DivisionRow} app=${app} /><${IndustryPick} app=${app} />`;
 
 /** "Jan to Nov", or "" for a whole year. */
 export const span = (upTo) => (upTo === 12 ? '' : upTo === 1 ? 'Jan' : `Jan to ${MONTHS[upTo - 1]}`);

@@ -1,7 +1,7 @@
 // What a season says: is it over, where will it land, what changed, what to look at, and one show's story.
 import { byEvent, campaigns, closed, divsIn, fair, finished, gap, groups, lost, once, season, seasonYears } from './numbers.js';
 import { costOf, divOf, divOfKey, keyOf, kindOf, levelOf, mark, titles, worked } from './shows.js';
-import { only } from './state.js';
+import { countsAs, only } from './state.js';
 
 const sales = (list) => list.reduce((t, e) => t + e.sales.total, 0), orders = (list) => list.reduce((t, e) => t + e.orders.total, 0);
 const workedIn = (state, year) => Object.values(state.events).filter((e) => e.year === year && worked(e));
@@ -133,12 +133,27 @@ export const within = once('within', (state, year, a, b) => {
   };
 });
 
-/** Every industry event of a season, the ones that sold nothing too: sold, none, or ahead when the file was saved before it. Biggest first, then by date. */
-export function industry(state, year) {
+const counts = (state, key) => state.industry === 'all' || (state.industry === 'some' && countsAs(state, key) === true), fresh = (state, key) => state.industry === 'some' && countsAs(state, key) === null;
+/**
+ * Every industry event of a season, counted or not, the ones that sold nothing too. is: sold, none, or ahead when the file was
+ * saved before it. on: it counts. fresh: only some count, and nobody has said about this one. Biggest first, then by date.
+ */
+export const industry = once('industry', (state, year) => {
   const title = titles(state), saved = (e) => state.seasons[mark(divOf(e)) + year]?.asOf ?? '';
-  return Object.values(state.events).filter((e) => e.year === year && kindOf(state, keyOf(state, e)) === 'industry')
-    .map((e) => ({ id: e.id, key: keyOf(state, e), name: title(e), start: e.start, sales: e.sales.total, is: worked(e) ? 'sold' : e.end > saved(e) ? 'ahead' : 'none' }))
-    .sort((a, b) => b.sales - a.sales || (a.start < b.start ? -1 : 1));
+  return Object.values(state.events).filter((e) => e.year === year && kindOf(state, keyOf(state, e)) === 'industry').map((e) => {
+    const key = keyOf(state, e); return { id: e.id, key, name: title(e), start: e.start, sales: e.sales.total, is: worked(e) ? 'sold' : e.end > saved(e) ? 'ahead' : 'none', on: counts(state, key), fresh: fresh(state, key) };
+  }).sort((a, b) => b.sales - a.sales || (a.start < b.start ? -1 : 1));
+});
+/** The industry shows this season doesn't have: last year's still counts in the comparison. Newest first: { key, name, year, sales, on, fresh }. */
+export const industryElsewhere = once('industryElsewhere', (state, year) => {
+  const here = new Set(industry(state, year).map((e) => e.key)), by = new Map();
+  for (const y of seasonYears(state)) if (y !== year) for (const e of industry(state, y)) if (!here.has(e.key)) { const was = by.get(e.key); if (!was || y > was.year) by.set(e.key, { ...e, id: e.key, year: y }); else if (y === was.year) was.sales += e.sales; }
+  return [...by.values()].sort((a, b) => b.year - a.year || b.sales - a.sales);
+});
+/** What to say about them for a season: how many count, what those sold, and how many nobody has said anything about, in any season. Null when it has none. */
+export function industrySum(state, year) {
+  const all = industry(state, year), on = all.filter((e) => e.on), sum = (l) => l.reduce((t, e) => t + e.sales, 0), others = industryElsewhere(state, year);
+  return all.length + others.length ? { all: all.length, on: on.length, sales: sum(all), counted: sum(on), fresh: new Set([...all, ...others].filter((e) => e.fresh).map((e) => e.key)).size } : null;
 }
 
 /** For each campaign, up to three seasons of the same months and the same divisions: [[{ year, sales }]], oldest first. A season that can't be set beside the others is left out. */

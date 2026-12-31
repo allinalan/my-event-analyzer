@@ -2,7 +2,7 @@
 import { GOOGLE_CLIENT_ID } from '../config.js';
 import { makeSaver, openSaved } from '../save.js';
 import { seasonYears } from '../numbers.js';
-import { emptyState, view, parseState } from '../state.js';
+import { emptyState, only, view, parseState } from '../state.js';
 import { levelOf, showList } from '../shows.js';
 import { deviceStore, heldCopy } from '../store-device.js';
 import { driveStore } from '../store-drive.js';
@@ -45,11 +45,9 @@ function makeApp(draw) {
 
     div: null, // the division being looked at, null for all of them
     /** What the review screens show: everything, or only the division they picked. */
-    look() {
-      const s = app.state, id = s.divisions.length > 1 && s.divisions.some((d) => d.id === app.div) ? app.div : null;
-      if (seen.of !== s || seen.id !== id) seen = { of: s, id, state: view(s, id) };
-      return seen.state;
-    },
+    look() { return looked().state; },
+    /** The same, with the industry events that don't count still in it. */
+    whole() { return looked().whole; },
     pick(id) { app.div = id; draw(); },
 
     /** Every change goes through here: it is on screen at once and on its way to being saved. */
@@ -125,6 +123,11 @@ function makeApp(draw) {
     },
   };
 
+  function looked() {
+    const s = app.state, id = s.divisions.length > 1 && s.divisions.some((d) => d.id === app.div) ? app.div : null;
+    if (seen.of !== s || seen.id !== id) seen = { of: s, id, state: view(s, id), whole: id ? only(s, id) : s };
+    return seen;
+  }
   function startSaver(mark) {
     saver = makeSaver({ store: app.store, held, mark, onStatus: async (status, say) => {
       app.status = status; app.statusSay = say; if (status === 'saved') app.savedAt = new Date();

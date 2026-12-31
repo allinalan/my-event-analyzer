@@ -370,7 +370,6 @@ button.mrow { cursor: pointer; } button.mrow:hover { background: #FAFAFB; } .mro
 }
 @media (prefers-reduced-motion: no-preference) { .btn, .seg > * { transition: background-color .12s; } }
 
-.switch { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; align-self: flex-start; }
-.switch i { flex: none; position: relative; width: 44px; height: 26px; border-radius: 13px; background: #85858D; } .switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; }
-.switch[aria-checked="true"] i { background: var(--ink); } .switch[aria-checked="true"] i::after { left: 21px; }
 .under { margin: 4px 0 12px; }
+.tick { align-items: center; min-height: 44px; cursor: pointer; } .tick input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--ink); cursor: pointer; } .pair.tick > :first-child { min-width: 0; }
+.pair .grow { flex: 1; min-width: 0; } .off, .off strong { color: var(--muted); font-weight: 400; } .badge.new { background: #FFF1E6; color: #9A3412; } h3.apart { margin-top: 24px; }

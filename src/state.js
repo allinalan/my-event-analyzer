@@ -10,7 +10,7 @@ const INDUSTRY = ['golf', 'trade show', 'sporting clays'].map((word) => ({ word,
 export const emptyState = () => ({
   app: 'my-event-analyzer', v: 1, divisions: [{ id: FIRST, name: '' }],
   levels: [{ id: 'l1', name: 'Elite' }, { id: 'l2', name: 'Key' }, { id: 'l3', name: 'Traditional' }],
-  rate: 37.5, industry: true,
+  rate: 37.5, industry: 'all', counted: {},
   rules: [...INDUSTRY, ...[['service', 'service'], ['realtor', 'realtor'], ['realty', 'realtor'], ['real estate', 'realtor'], ['keller williams', 'realtor'], ['kw', 'realtor'], ['coldwell banker', 'realtor'], ['remax', 'realtor'], ['re/max', 'realtor'],
     ['mall', 'mall'], ['kiosk', 'mall'], ['fashion square', 'mall'], ['fashion center', 'mall'], ['towne center', 'mall']].map(([word, to]) => ({ word, to }))],
   events: {}, seasons: {}, shows: {}, same: {}, costs: {}, quiz: null, undo: null,
@@ -127,7 +127,7 @@ export function removeDivision(state, id) {
   const others = (map) => Object.fromEntries(Object.entries(map).filter(([k]) => divOfKey(k) !== id));
   return versioned({
     ...state, undo: null, divisions: state.divisions.filter((d) => d.id !== id), events: Object.fromEntries(Object.entries(state.events).filter(([, e]) => divOf(e) !== id)),
-    seasons: others(state.seasons), shows: others(state.shows), same: others(state.same), costs: Object.fromEntries(Object.entries(state.costs).map(([y, c]) => [y, others(c)])),
+    seasons: others(state.seasons), shows: others(state.shows), same: others(state.same), counted: others(state.counted), costs: Object.fromEntries(Object.entries(state.costs).map(([y, c]) => [y, others(c)])),
     quiz: state.quiz && { ...state.quiz, steps: state.quiz.steps.filter((s) => divOfKey(s.key) !== id), taught: others(state.quiz.taught || {}), fixes: others(state.quiz.fixes || {}) },
   });
 }
@@ -138,13 +138,30 @@ export const only = (state, div) => ({
   seasons: Object.fromEntries(Object.entries(state.seasons).filter(([k]) => divOfKey(k) === div)),
 });
 
-/** Industry events counted, or left out of what is on screen. Either way they stay saved. */
-export const showIndustry = (state, on) => ({ ...state, industry: on });
-/** Everything a screen counts: one division or all of them, with the industry events or without. */
+// ---- industry events. industry: all of them count, some, or none. counted: { show: true | false } once somebody has said; a show not in it is new ----
+export const COUNTING = ['all', 'some', 'none'];
+/** Does this one count when only some do? null: nobody has said yet, so it doesn't. */
+export function countsAs(state, key) {
+  const said = namesOf(state, root(state, key)).map((k) => state.counted[k]).filter((v) => v !== undefined);
+  return said.length ? said.includes(true) : null;
+}
+export function setCounted(state, keys, on) {
+  let counted = state.counted;
+  for (const key of keys) { const names = namesOf(state, root(state, key)); counted = { ...without(counted, ...names), [names[0]]: on }; }
+  return { ...state, counted };
+}
+/** Every industry show here, sold or not. */
+export const industryKeys = (state) => { const kinds = new Map(); for (const e of Object.values(state.events)) { const k = keyOf(state, e); if (!kinds.has(k)) kinds.set(k, kindOf(state, k)); } return [...kinds].filter(([, kind]) => kind === 'industry').map(([k]) => k); };
+/** The first time somebody picks "some", they start from an empty list, and what is there already isn't new. */
+export function countIndustry(state, which) {
+  const first = which === 'some' && !Object.keys(state.counted).length;
+  return { ...(first ? setCounted(state, industryKeys(state), false) : state), industry: which };
+}
+/** Everything a screen counts: one division or all of them, without the industry events that don't count. */
 export function view(state, div) {
-  const s = div ? only(state, div) : state; if (s.industry) return s;
-  const kinds = new Map(), out = (e) => { const k = keyOf(s, e); if (!kinds.has(k)) kinds.set(k, kindOf(s, k)); return kinds.get(k) === 'industry'; };
-  return { ...s, events: Object.fromEntries(Object.entries(s.events).filter(([, e]) => !out(e))) };
+  const s = div ? only(state, div) : state; if (s.industry === 'all') return s;
+  const out = new Set(industryKeys(s).filter((k) => s.industry === 'none' || !countsAs(s, k)));
+  return out.size ? { ...s, events: Object.fromEntries(Object.entries(s.events).filter(([, e]) => !out.has(keyOf(s, e)))) } : s;
 }
 
 /** Reads a saved copy. Refuses anything else in plain words. */
@@ -160,7 +177,7 @@ export function parseState(text) {
   const full = { ...emptyState(), ...s }, ids = Array.isArray(full.divisions) ? full.divisions.map((d) => d?.id) : [];
   const fine = Array.isArray(full.levels) && full.levels.length >= FEWEST_LEVELS && full.levels.length <= MOST_LEVELS && full.levels.every((l) => l?.id && typeof l.name === 'string')
     && ids.length > 0 && new Set(ids).size === ids.length && full.divisions.every((d) => /^d\d+$/.test(d?.id) && typeof d.name === 'string')
-    && Number.isFinite(full.rate) && typeof full.industry === 'boolean' && Array.isArray(full.rules) && full.rules.every((r) => typeof r?.word === 'string' && r.to)
+    && Number.isFinite(full.rate) && COUNTING.includes(full.industry) && map(full.counted) && Object.values(full.counted).every((v) => typeof v === 'boolean') && Array.isArray(full.rules) && full.rules.every((r) => typeof r?.word === 'string' && r.to)
     && [full.events, full.seasons, full.shows, full.same, full.costs].every(map)
     && Object.entries(full.events).every(([id, e]) => e?.id === id && ids.includes(divOf(e)) && typeof e.name === 'string' && day(e.start) && day(e.end) && Number.isInteger(e.year) && e.month >= 0 && e.month <= 11 && five(e.sales) && five(e.orders));
   if (!fine) throw new FileProblem('This file is damaged, so nothing was changed. Open an older copy of it, or drop your VectorConnect files in again.');

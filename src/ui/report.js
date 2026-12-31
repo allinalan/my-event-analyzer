@@ -1,7 +1,7 @@
 // One season on one sheet of paper, for the browser's own print.
-import { byEvent, campaigns, industryIn, season } from '../numbers.js';
+import { byEvent, campaigns, season } from '../numbers.js';
 import { eachDivision, ended, guess, lookAt, topShows, whatChanged } from '../review.js';
-import { html, Button, Change, Divisions, Keys, Title, Years, day, divName, listed, money, today, whose, yearAt } from './parts.js';
+import { html, Button, Change, Divisions, Keys, Title, Years, day, divName, industrySay, listed, money, today, whose, yearAt } from './parts.js';
 import { Headline, Months, Why, about, headline } from './overview.js';
 import { partOf } from './campaigns.js';
 
@@ -17,7 +17,7 @@ export const Report = ({ app }) => {
     <div class="no-print stack"><${Divisions} app=${app} /><${Title} lead="One page, ready for paper or a PDF." end=${html`<div class="line"><${Years} app=${app} year=${y} /><${Button} kind="primary" onClick=${() => window.print()}>Print it<//></div>`}>Season report<//></div>
     <div class="desk"><article class=${many ? 'paper tight' : 'paper'}>
       <div class="split mid"><strong>Event Analyzer${only && `, ${only}`}</strong><span class="muted">Season report, ${day(on)}, ${on.slice(0, 4)}</span></div>
-      <div><p class="paper-head"><${Headline} h=${h} /></p><p class="muted">${h.lead}${g && ` On pace for about ${about(g.mid)}, which is a guess.`}${!app.state.industry && industryIn(app.state) && ' Industry events are left out.'}</p></div>
+      <div><p class="paper-head"><${Headline} h=${h} /></p><p class="muted">${h.lead}${g && ` On pace for about ${about(g.mid)}, which is a guess.`}${` ${industrySay(app, y)}`.trimEnd()}</p></div>
       <div class="st"><${Stat} name=${ended(st, y, on) ? 'Sales' : 'Sales so far'} value=${money(s.sales)} now=${a?.now.sales} before=${a?.before.sales} /><${Stat} name="Orders" value=${s.orders.toLocaleString('en-US')} now=${a?.now.orders} before=${a?.before.orders} />
         <${Stat} name="Average order" value=${s.average === null ? '–' : money(s.average)} now=${a?.now.average} before=${a?.before.average} /><${Stat} name="Events worked" value=${s.worked} now=${a?.now.worked} before=${a?.before.worked} /></div>
       <div><div class="split mid"><h2>Sales by month</h2><${Keys} now=${y} before=${a?.year} /></div><${Months} state=${st} year=${y} against=${a} still /></div>

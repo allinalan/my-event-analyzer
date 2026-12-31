@@ -90,9 +90,6 @@ export const season = once('season', (state, year) => {
   };
 });
 
-/** Does this coordinator have any industry events at all? */
-export const industryIn = once('industryIn', (state) => Object.values(state.events).some((e) => kindOf(state, keyOf(state, e)) === 'industry'));
-
 /** The year is over, but its file was saved before December was. */
 export const overdue = (state, year, today) => year < Number(today.slice(0, 4)) && closed(state, year) < 12;
 
