@@ -49,25 +49,26 @@ export function finished(state, year, div) {
   return over;
 }
 
-const kept = new WeakMap(); // the same question comes up for every number on a screen
+const answers = new WeakMap(); // a state never changes once made, and every number on a screen asks the same few questions
+const once = (what, of) => (state, year) => {
+  const had = answers.get(state) ?? answers.set(state, new Map()).get(state), key = `${what} ${year}`;
+  if (!had.has(key)) had.set(key, of(state, year));
+  return had.get(key);
+};
 /**
  * What can fairly be set against the year before: only divisions with both years, each through the months that are over in both.
  * upTo: those months, by division. most: the furthest one, 0 when there is nothing to compare. inside(event): does it count?
  * left: divisions left out and the year they have no file for. short: compared, but not as far as the others.
  */
-export function fair(state, year) {
-  if (!kept.has(state)) kept.set(state, new Map());
-  if (kept.get(state).has(year)) return kept.get(state).get(year);
+export const fair = once('fair', (state, year) => {
   const now = divsIn(state, year), before = divsIn(state, year - 1), same = now.filter((d) => before.includes(d));
   const upTo = new Map(same.map((d) => [d, Math.min(finished(state, year, d), finished(state, year - 1, d))])), most = Math.max(0, ...upTo.values());
-  const f = {
+  return {
     upTo, most, inside: (e) => e.month < (upTo.get(divOf(e)) ?? 0),
     left: !same.length ? [] : [...now.filter((d) => !before.includes(d)).map((id) => ({ id, year: year - 1 })), ...before.filter((d) => !now.includes(d)).map((id) => ({ id, year }))],
     short: [...upTo].filter(([, n]) => n < most).map(([id, n]) => ({ id, upTo: n })),
   };
-  kept.get(state).set(year, f);
-  return f;
-}
+});
 
 export function season(state, year) {
   const list = inYear(state, year).filter(worked), f = fair(state, year), early = (l) => l.filter(f.inside), last = f.most ? early(inYear(state, year - 1).filter(worked)) : [];
@@ -97,7 +98,7 @@ export function groups(state, year) {
  * Every show worked this season or last, side by side. before and now are the whole of each season so far. change, pct and
  * status never set part of a season against all of the other: than says which months they are about when that isn't everything.
  */
-export function byEvent(state, year) {
+export const byEvent = once('byEvent', (state, year) => {
   const rows = new Map(), row = (e) => { const key = keyOf(state, e); if (!rows.has(key)) rows.set(key, { now: [], before: [], older: false, booked: false }); return rows.get(key); };
   const title = titles(state), about = new Map();
   /** How far a show's own division goes, this year and last. */
@@ -131,7 +132,7 @@ export function byEvent(state, year) {
     return { key, div: divOfKey(key), name: title(latest), level: levelOf(state, key)?.level ?? null, month: list.reduce((a, b) => (b.start < a.start ? b : a)).month, dates: r.now.length, before, now, status,
       change: set && set.now - set.before, pct: set && set.before > 0 ? (set.now / set.before - 1) * 100 : null, than: set && set !== all ? set : null };
   }).sort((a, b) => b.now - a.now || b.before - a.before || (a.key < b.key ? -1 : 1));
-}
+});
 
 /** sales is the whole campaign so far; now and before are its finished months only. */
 export function campaigns(state, year) {
