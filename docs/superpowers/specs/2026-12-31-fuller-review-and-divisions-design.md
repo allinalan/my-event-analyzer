@@ -1,6 +1,6 @@
 # A fuller review, and more than one division
 
-Status: waiting for Alan's yes. Nothing here is built.
+Status: approved by Alan 2026-12-31 ("Yes build it"). He sees it working before anything goes live.
 
 ## Why
 The free analyzer works but looks plain next to the one it came from. Alan picked nine additions from pictures on
@@ -58,11 +58,12 @@ The export has no division in it, so the page can't know it without being told o
 - Levels, rules and what reps keep are shared. A level picked for a show, a joined name and a booth cost belong to that division's show.
 - After the first sort, a new division is sorted from the answers already given, with at most five to check, as a new year is today.
 
-**The saved file, version 2**
-- `divisions: [{ id, name }]`; `div` on every event; `seasons` by division, then year; `shows`, `same` and `costs` keyed by division and show.
-  Events without a number get the division in their id.
-- A version 1 file or backup opens as one division with no name, losing nothing. It is written as version 2 at the next change. A page still
-  open on the old version already says to reload.
+**The saved file**
+- The first division is kept exactly as today, so a coordinator with one division has the same file as before, still version 1.
+- Another division has an id (`d2`, `d3`...) and `divisions: [{ id, name }]`. Its events carry `div`, and its seasons, shows, joined names and costs
+  have the id in front of the key (`d2:2026`, `d2:elm grove fair`). A file with one of these is version 2, which a page still open on the
+  old version already refuses with "Reload the page".
+- Files and backups saved before this open with nothing lost.
 
 ## Is the year over?
 | When | Headline | Guess |
@@ -82,8 +83,8 @@ The export has no division in it, so the page can't know it without being told o
   after March. 2026 stays one tap away.
 
 ## The nine additions
-1. A headline that says how the season went. 2. "What changed": same shows, new or back, didn't come back, service and realtor; the four always add
-up to the change. 3. The guess, or the finished card. 4. "What to look at": shrank two years in a row (needs three seasons), biggest that didn't come
+1. A headline that says how the season went. 2. "What changed": same shows, new or back, didn't come back, moved to
+other dates (only when there are some), and what isn't a show; they always add up to the change. 3. The guess, or the finished card. 4. "What to look at": shrank two years in a row (needs three seasons), biggest that didn't come
 back, best new, didn't pay for the booth (needs costs). A part with nothing in it isn't drawn. 5. Booth or after, top 10 share, a bar for each level.
 6. By event: filter by level, sort, tap a show for its story, where the booth cost is typed. 7. Campaign cards with a bar per season, "In progress",
 tap to open. 8. Tap a month for its shows. 9. One printed page for a season, through the browser's own print. For "All" it includes the divisions.
