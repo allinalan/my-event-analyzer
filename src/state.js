@@ -68,7 +68,7 @@ export function addFile(state, file, div = FIRST) {
   const division = inside.length >= 10 && (inside.length - gone.length) * 2 < inside.length;
   const older = known.some((e) => divOf(e) === div && file.exported < (state.seasons[key(e.year)]?.asOf ?? ''));
   return {
-    state: { ...state, events, seasons, undo: { years: file.years, before, seasons: state.seasons } },
+    state: { ...state, events, seasons, undo: { years: file.years, div, before, seasons: state.seasons } },
     summary: { years: file.years, added: file.events.length - known.length, updated: known.length, missing: gone.filter(worked).map((e) => e.id), elsewhere, doubt: division ? 'division' : older ? 'older' : null },
   };
 }

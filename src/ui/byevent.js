@@ -1,59 +1,108 @@
-// Every show next to the same show last year, with its booth cost, and a way to join one that was renamed.
-import { byEvent, groups } from '../numbers.js';
+// Every show next to the same show last year. Tap one for its story: every season, its booth cost, and joining one that was renamed.
+import { useLayoutEffect } from '../../vendor/preact-htm.js';
+import { byEvent, divsIn, groups } from '../numbers.js';
 import { alike } from '../names.js';
-import { alsoCalled, costOf } from '../shows.js';
-import { joinShows, setCost, unjoin } from '../state.js';
-import { html, useState, Button, Change, MONTHS, Title, Years, count, levelClass, money, signed, span, yearAt } from './parts.js';
+import { story } from '../review.js';
+import { alsoCalled } from '../shows.js';
+import { joinShows, setCost, setRate, unjoin } from '../state.js';
+import { html, useRef, useState, Badge, Button, Change, Divisions, MONTHS, Split, Title, Years, count, listed, money, signed, span, whose, yearAt } from './parts.js';
 
 const TABS = [['grew', 'Grew'], ['shrank', 'Shrank'], ['new', 'New'], ['back', 'Back'], ['gone', 'Didn\'t return']];
 const SAY = { new: 'New', back: 'Back after a year off', gone: 'Didn\'t return', later: 'Not yet this year', early: 'Can\'t compare yet' };
+const SORTS = [['most', 'Most sales', (a, b) => b.now - a.now || b.before - a.before], ['up', 'Biggest gain', (a, b) => (b.change ?? -Infinity) - (a.change ?? -Infinity)], ['down', 'Biggest drop', (a, b) => (a.change ?? Infinity) - (b.change ?? Infinity)],
+  ['month', 'Month', (a, b) => a.month - b.month], ['name', 'Name', (a, b) => a.name.localeCompare(b.name)]];
+const FIRST = 15;
+/** The show in the address, or null when that part isn't one. */
+const keyIn = (part) => { try { return part ? decodeURIComponent(part) : null; } catch { return null; } };
+
+/** A new name this year and an old one that didn't return can be the same show, renamed. Only inside one division. */
+function renamed(rows, r) {
+  const fresh = r.status === 'new' || r.status === 'back', want = fresh ? ['gone', 'later'] : r.status === 'gone' ? ['new', 'back'] : [];
+  const pairs = rows.filter((x) => x.div === r.div && want.includes(x.status)).sort((a, b) => Math.abs(a.month - r.month) - Math.abs(b.month - r.month) || (a.name < b.name ? -1 : 1));
+  const maybe = pairs.map((x) => ({ ...x, a: alike(x.name, r.name) })).filter((x) => x.a >= 0.6 && Math.abs(x.month - r.month) < 2).sort((a, b) => b.a - a.a)[0];
+  return { fresh, pairs, maybe };
+}
 
 export const ByEvent = ({ app }) => {
-  const [tab, setTab] = useState('all'), [find, setFind] = useState(''), [open, setOpen] = useState(false);
-  const st = app.state, y = yearAt(app), rows = byEvent(st, y), compared = !!st.seasons[y - 1], q = find.trim().toLowerCase(), other = groups(st, y);
-  const found = rows.filter((r) => (tab === 'all' || r.status === tab) && [r.name, ...alsoCalled(st, r.key, r.name).map((a) => a.name)].some((n) => n.toLowerCase().includes(q))), shown = open ? found : found.slice(0, 15);
-  const Tab = ({ id, label, n }) => html`<button type="button" aria-pressed=${tab === id ? 'true' : 'false'} onClick=${() => { setTab(id); setOpen(false); }}>${label} <span class="n">${n}</span></button>`;
-  return html`<main>
-    <${Title} lead=${compared ? `Every show in ${y} next to the same show in ${y - 1}` : `Every show in ${y}`} end=${html`<${Years} app=${app} year=${y} />`}>By event<//>
-    <div class="line">${compared && html`<div class="seg" role="group" aria-label="Which shows"><${Tab} id="all" label="All" n=${rows.length} />${TABS.map(([id, label]) => html`<${Tab} key=${id} id=${id} label=${label} n=${rows.filter((r) => r.status === id).length} />`)}</div>`}
-      <input type="search" class="field find" aria-label="Find a show" placeholder="Find a show" value=${find} onInput=${(e) => { setFind(e.target.value); setOpen(false); }} /></div>
-    <div class="card table"><table class="t">
-      <thead><tr><th scope="col">Show</th><th scope="col">Level</th><th scope="col">Month</th>${compared && html`<th scope="col" class="r">${y - 1}</th>`}<th scope="col" class="r">${y}</th>${compared && html`<th scope="col" class="r">Change</th>`}<th scope="col" class="r">Booth cost</th></tr></thead>
-      <tbody>${shown.map((r) => html`<${Show} key=${r.key} app=${app} r=${r} year=${y} rows=${rows} compared=${compared} />`)}</tbody></table>
+  const [tab, setTab] = useState('all'), [level, setLevel] = useState('all'), [sort, setSort] = useState('most'), [find, setFind] = useState(''), [open, setOpen] = useState(false);
+  const st = app.look(), y = yearAt(app), rows = byEvent(st, y), compared = divsIn(st, y - 1).length > 0, q = find.trim().toLowerCase(), other = groups(st, y);
+  const levels = [...st.levels, ...(rows.some((r) => r.level === null) ? [{ id: null, name: 'Not sorted yet' }] : [])];
+  const found = rows.filter((r) => (tab === 'all' || r.status === tab) && (level === 'all' || r.level === level) && (!q || [r.name, ...alsoCalled(st, r.key, r.name).map((a) => a.name)].some((n) => n.toLowerCase().includes(q)))).sort(SORTS.find(([id]) => id === sort)[2]);
+  const shown = open ? found : found.slice(0, FIRST), asked = keyIn(app.at[2]), picked = rows.find((r) => r.key === asked) ?? null, on = picked ?? shown[0] ?? null;
+  const less = (set) => (v) => { set(v); setOpen(false); }, at = (r) => `#shows/${y}/${encodeURIComponent(r.key)}`;
+  // on a phone the story takes the list's place, so remember where the list was
+  const was = useRef(0), had = useRef(!!picked);
+  useLayoutEffect(() => {
+    if (!!picked === had.current) return; had.current = !!picked;
+    if (matchMedia('(max-width: 820px)').matches) scrollTo(0, picked ? 0 : was.current);
+  }, [!!picked]);
+  const Tab = ({ id, label, n }) => html`<button type="button" aria-pressed=${tab === id ? 'true' : 'false'} onClick=${() => less(setTab)(id)}>${label} <span class="n">${n}</span></button>`;
+  return html`<main class=${picked ? 'shows picked' : 'shows'}>
+    <${Divisions} app=${app} />
+    <${Title} lead="Tap a show to see its story." end=${html`<${Years} app=${app} year=${y} />`}>By event<//>
+    <div class="line of-list">${compared && html`<div class="seg" role="group" aria-label="Which shows"><${Tab} id="all" label="All" n=${rows.length} />${TABS.map(([id, label]) => html`<${Tab} key=${id} id=${id} label=${label} n=${rows.filter((r) => r.status === id).length} />`)}</div>`}
+      <input type="search" class="field find" aria-label="Find a show" placeholder="Find a show" value=${find} onInput=${(e) => less(setFind)(e.target.value)} /></div>
+    <div class="line of-list"><div class="chips" role="group" aria-label="Level">${[{ id: 'all', name: 'All levels' }, ...levels].map((l) => html`<button type="button" class="chip" key=${l.id} aria-pressed=${level === l.id ? 'true' : 'false'} onClick=${() => less(setLevel)(l.id)}>${l.name}</button>`)}</div>
+      <label class="sorts"><span class="muted">Sort</span><select class="same" aria-label="Sort" value=${sort} onChange=${(e) => setSort(e.target.value)}>${SORTS.filter(([id]) => compared || (id !== 'up' && id !== 'down')).map(([id, name]) => html`<option key=${id} value=${id}>${name}</option>`)}</select></label></div>
+    <div class="lists"><div class="card flush of-list">
+      ${shown.map((r) => { const { maybe, fresh } = renamed(rows, r); return html`<a class=${on === r ? 'li on' : 'li'} key=${r.key} href=${at(r)} aria-current=${picked === r ? 'true' : null} onClick=${() => { was.current = scrollY; }}>
+        <span class="who"><span class="strong">${r.name}</span>${r.dates > 1 && html`<span class="muted small"> ${r.dates} dates</span>`}<span class="muted small sub"><${Badge} state=${st} level=${r.level} />${MONTHS[r.month]}${whose(st, r.key) && html`<span>${whose(st, r.key)}</span>`}</span>
+          ${maybe && html`<span class="small sub">${fresh ? `Was it ${maybe.name} in ${y - 1}?` : `Is it ${maybe.name} now?`}</span>`}</span>
+        <strong class="num r">${r.dates ? money(r.now) : '–'}</strong><span class="r small num">${SAY[r.status] ? html`<span class="muted">${SAY[r.status]}</span>` : r.change !== null && html`<span class=${r.change >= 0 ? 'up' : 'down'}>${signed(r.change)}</span>`}</span><span class="chev" aria-hidden="true">›</span></a>`; })}
       ${!found.length && html`<p class="muted none">${q ? 'No show matches that.' : 'None this season.'}</p>`}
-      ${shown.length < found.length && html`<div class="row"><${Button} onClick=${() => setOpen(true)}>Show ${found.length - shown.length} more<//></div>`}</div>
-    ${other.length > 0 && html`<section class="card"><h2>Everything that isn't a show</h2>${other.map((g) => html`<div class="pair" key=${g.id}><span>${g.label} <span class="muted small">${count(g.count, 'event')}</span></span><span class="num"><strong>${money(g.sales)}</strong> <${Change} now=${g.now} before=${g.before} /></span></div>`)}
+      ${shown.length < found.length && html`<div class="li-more"><${Button} onClick=${() => setOpen(true)}>Show ${found.length - shown.length} more<//></div>`}</div>
+      ${on && html`<div class="stack pane"><a class="link back" href=${`#shows/${y}`}>‹ All shows</a><${Story} key=${on.key} app=${app} state=${st} r=${on} year=${y} rows=${rows} /></div>`}</div>
+    ${other.length > 0 && html`<section class="card of-list"><h2>Everything that isn't a show</h2>${other.map((g) => html`<div class="pair" key=${g.id}><span>${g.label} <span class="muted small">${count(g.count, 'event')}</span></span><span class="num"><strong>${money(g.sales)}</strong> <${Change} now=${g.now} before=${g.before} /></span></div>`)}
       <p class="muted small">Compared by total, because their names change every time.</p></section>`}
-    <p class="muted small">Booth cost is optional: VectorConnect's file doesn't include it.</p>
   </main>`;
 };
 
-const Show = ({ app, r, year, rows, compared }) => {
-  const st = app.state, i = st.levels.findIndex((l) => l.id === r.level), also = alsoCalled(st, r.key, r.name);
-  // a new name this year and an old one that didn't return can be the same show, renamed
-  const fresh = r.status === 'new' || r.status === 'back', pairs = !fresh && r.status !== 'gone' ? [] : rows.filter((x) => (fresh ? x.status === 'gone' || x.status === 'later' : x.status === 'new' || x.status === 'back')).sort((a, b) => Math.abs(a.month - r.month) - Math.abs(b.month - r.month) || (a.name < b.name ? -1 : 1));
-  const join = (to) => app.change((s) => (fresh ? joinShows(s, to, r.key) : joinShows(s, r.key, to)));
-  const maybe = pairs.map((x) => ({ ...x, a: alike(x.name, r.name) })).filter((x) => x.a >= 0.6 && Math.abs(x.month - r.month) < 2).sort((a, b) => b.a - a.a)[0];
-  return html`<tr class="show-row">
-    <th scope="row"><span class="strong">${r.name}</span>${r.dates > 1 && html`<span class="muted small"> ${r.dates} dates</span>`}
-      ${also.map((a) => html`<div class="muted small" key=${a.key}>Also called ${a.name} <${Button} kind="link" aria-label=${`Split ${a.name} off again`} onClick=${() => app.change((s) => unjoin(s, a.key))}>Split<//></div>`)}
-      ${maybe && html`<div class="maybe"><span class="small">${fresh ? `Was it ${maybe.name} in ${year - 1}?` : `Is it ${maybe.name} now?`}</span> <${Button} kind="slim" aria-label=${`Yes, same show: ${maybe.name}`} onClick=${() => join(maybe.key)}>Yes, same show<//></div>`}
-      ${pairs.length > 0 && html`<div><select class="same" aria-label=${`Same show as ${r.name}`} onChange=${(e) => { const to = e.target.value; e.target.value = ''; if (to) join(to); }}><option value="">Same show as…</option>${pairs.map((p) => html`<option key=${p.key} value=${p.key}>${p.name}</option>`)}</select></div>`}</th>
-    <td data-label="Level">${i >= 0 ? html`<span class=${'badge ' + levelClass(i, st.levels.length).replace('level', 'solid')}>${st.levels[i].name}</span>` : '–'}</td>
-    <td data-label="Month">${MONTHS[r.month]}</td>
-    ${compared && html`<td class="r num" data-label=${year - 1}>${r.before ? money(r.before) : '–'}</td>`}
-    <td class="r num" data-label=${year}>${r.dates ? money(r.now) : '–'}</td>
-    ${compared && html`<td class="r num" data-label="Change">${r.change !== null && html`<div><span class=${r.change >= 0 ? 'up' : 'down'}>${r.change >= 0 ? '▲' : '▼'} ${signed(r.change)}</span></div>`}<div class="muted small">${SAY[r.status] ?? (r.pct !== null && `${r.pct < 0 ? '−' : '+'}${Math.abs(r.pct).toFixed(1)}%`)}</div>${r.than && html`<div class="muted small than">${span(r.than.upTo)}: ${money(r.than.now)}, was ${money(r.than.before)}</div>`}</td>`}
-    <td class="r" data-label="Booth cost">${r.dates ? html`<${Cost} app=${app} r=${r} year=${year} />` : '–'}</td>
-  </tr>`;
+const NUMBER = ['', '', 'two', 'three', 'four', 'five', 'six'];
+/** The show's year in a sentence or two. */
+function told(r, s, year) {
+  const n = Math.abs(s.run), way = s.run > 0 ? 'Grew' : 'Shrank';
+  const first = n > 1 ? `${way} ${NUMBER[n] ?? n} years in a row.` : n === 1 ? `${way} from ${year - 1}.` : { new: `New in ${year}.`, back: `Back in ${year} after a year off.`, gone: `Didn't return in ${year}.`, later: `Not yet in ${year}.`, early: 'Too early to compare.', grew: `The same as ${year - 1}.` }[r.status];
+  return [first, s.rank && s.rank <= 10 && s.of > 1 && `Your #${s.rank} show in ${year}.`].filter(Boolean);
+}
+
+const Story = ({ app, state, r, year, rows }) => {
+  const s = story(state, r.key, year), last = Math.max(...s.years.map((x) => x.year)), years = s.years.filter((x) => x.year > last - 4), most = Math.max(1, ...years.map((x) => x.sales)), [first, rank] = told(r, s, year);
+  const here = s.years.find((x) => x.year === year), was = s.years.find((x) => x.year === year - 1), whole = r.dates && was?.dates && !r.than ? was : null, avg = (x) => (x?.orders > 0 ? x.sales / x.orders : null), kept = (r.now * state.rate) / 100, cost = s.cost;
+  const also = alsoCalled(state, r.key, r.name), { fresh, pairs, maybe } = renamed(rows, r), booths = years.filter((x) => x.booth !== null);
+  const go = (key) => app.go(`shows/${year}/${encodeURIComponent(key)}`, { replace: true });
+  // the one that ran this year keeps its name
+  const join = (to) => { const [from, into] = fresh ? [to, r.key] : [r.key, to]; app.change((x) => joinShows(x, from, into)); if (into !== r.key) go(into); };
+  const Fact = ({ name, value, children }) => html`<div><span class="muted small">${name}</span><strong class="num">${value}</strong><span class="small">${children}</span></div>`;
+  return html`<section class="card stack story" aria-label=${r.name}>
+    <div><h2>${r.name}</h2><p class="muted sub"><${Badge} state=${state} level=${r.level} />${[whose(state, r.key), s.months.length > 6 ? `${s.months.length} months of the year` : listed(s.months.map((m) => MONTHS[m]))].filter(Boolean).join(' · ')}</p></div>
+    ${(first || rank) && html`<p class="told">${first && html`<strong>${first}</strong>`} ${rank}</p>`}
+    <div><div class="cols3">${years.map((x) => html`<div key=${x.year} class=${x.year === year ? 'now' : ''}><span class="num">${x.dates ? money(x.sales) : '–'}</span><i style=${{ height: `${Math.max(0, x.sales / most) * 78}%` }}></i></div>`)}</div><div class="cap3">${years.map((x) => html`<span key=${x.year}>${x.year}${!x.over && x.dates > 0 && ' so far'}</span>`)}</div>
+      ${r.than && html`<p class="muted small than-line">${span(r.than.upTo)}: ${money(r.than.now)}, was ${money(r.than.before)} <${Change} now=${r.than.now} before=${r.than.before} /></p>`}</div>
+    ${r.dates > 0 && html`<div class="trio"><${Fact} name="Orders" value=${here.orders.toLocaleString('en-US')}>${whole && html`<${Change} now=${here.orders} before=${whole.orders} />`}<//><${Fact} name="Average order" value=${avg(here) === null ? '–' : money(avg(here))}>${whole && avg(whole) !== null && html`<${Change} now=${avg(here)} before=${avg(whole)} />`}<//>
+      <${Fact} name="Share of season" value=${`${Math.round(s.share * 100)}%`}><span class="muted">of ${year}${here.over ? '' : ' so far'}</span><//></div>`}
+    ${booths.length > 0 && html`<div><div class="split mid"><strong>At the booth or after</strong><div class="keyline"><span><i></i>Booth</span><span><i class="lt"></i>After</span></div></div>${booths.map((x) => html`<div class="yr" key=${x.year}><span class="muted">${x.year}</span><${Split} share=${x.booth} kind="sm" /><span class="r">${Math.round((1 - x.booth) * 100)}% after</span></div>`)}</div>`}
+    ${r.dates > 0 && html`<div><label class="pair rate"><span>What reps keep of each sale</span><span class="mark"><${Rate} app=${app} />%</span></label><div class="pair"><span>What reps kept</span><span class="num">${money(kept)}</span></div>
+      <label class="pair rate"><span>Booth cost</span><${Cost} app=${app} r=${r} year=${year} cost=${cost} /></label>
+      ${cost !== null && html`<div class="pair"><strong>${kept >= cost ? 'Left after the booth' : 'Didn\'t pay for the booth'}</strong><strong class=${kept >= cost ? 'num up' : 'num down'}>${money(kept - cost)}</strong></div>`}
+      ${cost === null && html`<p class="muted small">Type in what the booth cost to see what was left. VectorConnect's file doesn't include it.</p>`}</div>`}
+    ${(also.length > 0 || pairs.length > 0) && html`<div class="stack tight">
+      ${also.map((a) => html`<div class="muted small" key=${a.key}>Also called ${a.name} <${Button} kind="link" aria-label=${`Split ${a.name} off again`} onClick=${() => app.change((x) => unjoin(x, a.key))}>Split<//></div>`)}
+      ${maybe && html`<div class="maybe"><span>${fresh ? `Was it ${maybe.name} in ${year - 1}?` : `Is it ${maybe.name} now?`}</span> <${Button} kind="slim" aria-label=${`Yes, same show: ${maybe.name}`} onClick=${() => join(maybe.key)}>Yes, same show<//></div>`}
+      ${pairs.length > 0 && html`<select class="same" aria-label=${`Same show as ${r.name}`} onChange=${(e) => { const to = e.target.value; e.target.value = ''; if (to) join(to); }}><option value="">Renamed? Same show as…</option>${pairs.map((p) => html`<option key=${p.key} value=${p.key}>${p.name}</option>`)}</select>`}</div>`}
+  </section>`;
 };
 
-const Cost = ({ app, r, year }) => {
-  const cost = costOf(app.state, year, r.key), shown = cost === null ? '' : money(cost);
+const enter = (e) => { if (e.key === 'Enter') e.target.blur(); };
+const Rate = ({ app }) => {
+  const keep = (e) => { const n = Number(e.target.value.replace('%', '').trim()); if (e.target.value.trim() !== '' && Number.isFinite(n) && n !== app.state.rate) app.change((s) => setRate(s, n)); e.target.value = app.state.rate; };
+  return html`<input type="text" inputmode="decimal" class="field" aria-label="What reps keep of each sale, before booth cost" value=${app.state.rate} onChange=${keep} onKeyDown=${enter} />`;
+};
+const Cost = ({ app, r, year, cost }) => {
+  const shown = cost === null ? '' : money(cost);
   const keep = (e) => {
     const typed = e.target.value.replace(/[$,\s]/g, ''), n = typed === '' ? null : Number(typed);
     if (n === null ? cost !== null : Number.isFinite(n) && n >= 0 && n !== cost) return app.change((s) => setCost(s, year, r.key, n));
     e.target.value = shown;
   };
-  return html`<input type="text" inputmode="decimal" class="field cost" placeholder="Add" aria-label=${`Booth cost for ${r.name} in ${year}`} value=${shown} onChange=${keep} onKeyDown=${(e) => { if (e.key === 'Enter') e.target.blur(); }} />`;
+  return html`<input type="text" inputmode="decimal" class="field cost" placeholder="Add" aria-label=${`Booth cost for ${r.name} in ${year}`} value=${shown} onChange=${keep} onKeyDown=${enter} />`;
 };

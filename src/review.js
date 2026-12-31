@@ -54,13 +54,14 @@ export function whatChanged(state, year) {
       else if (e.end > (state.seasons[mark(divOf(e)) + year]?.asOf ?? '')) at(e).later = true;
     } else if (e.year === year - 1 && worked(e)) { if (f.inside(e)) at(e).before.push(e); else at(e).earlier = true; }
   }
-  const parts = { same: [], fresh: [], gone: [], moved: [], other: [] };
+  const parts = { same: [], fresh: [], gone: [], moved: [], other: [] }, kinds = new Set();
   for (const [key, r] of by) {
     if (!r.now.length && !r.before.length) continue;
     const kind = kindOf(state, key) !== 'show' ? 'other' : r.now.length && r.before.length ? 'same' : r.now.length ? (r.earlier ? 'moved' : 'fresh') : r.later ? 'moved' : 'gone';
+    if (kind === 'other') kinds.add(kindOf(state, key));
     parts[kind].push({ change: sales(r.now) - sales(r.before), dates: r.now.length || r.before.length });
   }
-  return Object.entries(parts).filter(([, l]) => l.length).map(([id, l]) => ({ id, count: id === 'other' ? l.reduce((t, r) => t + r.dates, 0) : l.length, change: l.reduce((t, r) => t + r.change, 0) }));
+  return Object.entries(parts).filter(([, l]) => l.length).map(([id, l]) => ({ id, count: id === 'other' ? l.reduce((t, r) => t + r.dates, 0) : l.length, change: l.reduce((t, r) => t + r.change, 0), ...(id === 'other' && { kinds: [...kinds].sort() }) }));
 }
 
 /** Shows worth a second look, worst or best first. Each list can be empty. */

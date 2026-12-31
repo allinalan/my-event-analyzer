@@ -15,24 +15,25 @@ const statusOf = (e) => (e instanceof NeedsTap ? 'tap' : e instanceof ChangedEls
  * onStatus(status, say): saving | saved | tap | asks | offline.
  */
 export function makeSaver({ store, held, mark = null, onStatus = () => {} }) {
-  let latest = null, waiting = false, failed = false, running = null, asking = null;
+  let latest = null, waiting = false, failed = false, running = null, asking = null, told = null;
+  const tell = (status, say) => { if (status === 'saving' && told === status) return; told = status; onStatus(status, say); };
   const quietly = (p) => p.catch(() => {}); // no room or a private window: saving itself still works
   const hold = () => quietly(held.put(latest, mark, store.kind, store.who));
 
   async function send() {
     failed = false;
-    onStatus('saving');
+    tell('saving');
     while (waiting) {
       waiting = false;
       try { mark = await store.write(latest, mark); } catch (e) {
         waiting = failed = true;
         if (e instanceof ChangedElsewhere) asking = e;
-        return onStatus(statusOf(e), e.say);
+        return tell(statusOf(e), e.say);
       }
       if (waiting) await hold(); // changed again meanwhile: held against the copy just saved
     }
     await quietly(held.clear());
-    if (!waiting) onStatus('saved');
+    if (!waiting) tell('saved');
   }
   // one write at a time; after a failure it waits for the next change or a tap instead of trying over and over
   const go = async () => {
@@ -43,11 +44,12 @@ export function makeSaver({ store, held, mark = null, onStatus = () => {} }) {
   return {
     async save(state) {
       latest = state; waiting = true;
+      if (!asking) tell('saving'); // never "Saved" over a change that isn't yet
       await hold();
-      return asking ? onStatus('asks') : go();
+      return asking ? tell('asks') : go();
     },
     /** After a sign-in, or when the internet is back. */
-    async retry() { return asking ? onStatus('asks') : waiting ? go() : onStatus('saved'); },
+    async retry() { return asking ? tell('asks') : waiting ? go() : tell('saved'); },
     /** 'mine' writes over the other copy; 'theirs' opens it and drops the change here. Gives back what is open now, or null if it couldn't. */
     async resolve(which) {
       if (!asking) return latest;
@@ -56,9 +58,9 @@ export function makeSaver({ store, held, mark = null, onStatus = () => {} }) {
         const there = await store.open();
         await quietly(held.clear());
         asking = null; waiting = false; ({ state: latest, mark } = there ?? { state: latest, mark: null });
-        onStatus('saved');
+        tell('saved');
         return latest;
-      } catch (e) { onStatus(statusOf(e), e.say); return null; }
+      } catch (e) { tell(statusOf(e), e.say); return null; }
     },
   };
 }

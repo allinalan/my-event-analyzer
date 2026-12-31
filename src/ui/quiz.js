@@ -1,6 +1,6 @@
 // The taps: one show at a time, then every guess to look over.
 import { answer, back, current, fiveMore, finish, keepQuiz, notAShow, resumeQuiz, review } from '../quiz.js';
-import { html, useEffect, useRef, useState, Button, Few, LevelPicker, NOT_SHOWS, Row, about, count, levelClass } from './parts.js';
+import { html, useEffect, useRef, useState, Button, Few, LevelPicker, NOT_SHOWS, Row, about, count, levelClass, whose } from './parts.js';
 
 // the quiz in hand, kept while nothing it depends on has changed, since setting one up is slow
 let hand = null;
@@ -23,7 +23,7 @@ export const Quiz = ({ app }) => {
     <div class="stack tight"><div class="step" aria-live="polite">Show ${c.number} of ${c.goal}</div>
       <div class="dots" aria-hidden="true">${Array.from({ length: c.goal }, (_, i) => html`<i key=${i} class=${i < c.number - 1 ? 'done' : i === c.number - 1 ? 'now' : ''}></i>`)}</div></div>
     <div class="card question">
-      <div><h1 tabindex="-1" ref=${head}>${c.show.name}</h1><p class="sub">${about(c.show)}</p></div>
+      <div><h1 tabindex="-1" ref=${head}>${c.show.name}</h1><p class="sub">${[whose(app.state, c.show.key), about(c.show)].filter(Boolean).join(' · ')}</p></div>
       ${kinds ? html`<div class="picks" role="group" aria-label="What is it?">${NOT_SHOWS.map((k) => html`<button type="button" key=${k.id} class="solid llast" onClick=${() => move(notAShow(quiz, k.id))}>${k.name}</button>`)}</div>
           <div><${Button} onClick=${() => setKinds(false)}>It is a show<//></div>`
         : html`<div class="picks" role="group" aria-label=${`What is ${c.show.name}?`}>${quiz.levels.map((l, i) => html`<button type="button" key=${l.id} class=${levelClass(i, n).replace('level', 'solid')} onClick=${() => move(answer(quiz, i))}>${l.name}</button>`)}</div>
@@ -38,7 +38,7 @@ export const Review = ({ app }) => {
   const quiz = quizOf(app), r = review(quiz), open = r.rest.filter((x) => !x.you), others = open.length + r.check.length, more = [{ id: 'other', name: 'Not a show' }];
   useEffect(() => { if (!quiz.shows.length) app.go('sorted', { replace: true }); }, []);
   const ask = (q) => { keep(app, q); app.go('quiz', { replace: true }); };
-  const line = (x) => html`<${Row} key=${x.key} name=${x.show.name} sub=${about(x.show)}>
+  const line = (x) => html`<${Row} key=${x.key} name=${x.show.name} sub=${[whose(app.state, x.key), about(x.show)].filter(Boolean).join(' · ')}>
     <${LevelPicker} levels=${quiz.levels} more=${more} value=${quiz.fixes[x.key] ?? x.level} label=${`Level for ${x.show.name}`} onPick=${(id) => keep(app, { ...quiz, fixes: { ...quiz.fixes, [x.key]: id } })} /><//>`;
   return html`<main>
     <div class="split big-head"><div><h1 tabindex="-1">${others ? `We sorted the other ${count(others, 'show')}` : 'You sorted every show'}</h1>

@@ -1,13 +1,15 @@
 // Holds what is open and moves between screens. The screen is in the address after #, so Back works.
 import { GOOGLE_CLIENT_ID } from '../config.js';
 import { makeSaver, openSaved } from '../save.js';
-import { emptyState, parseState } from '../state.js';
+import { seasonYears } from '../numbers.js';
+import { emptyState, only, parseState } from '../state.js';
 import { levelOf, showList } from '../shows.js';
 import { deviceStore, heldCopy } from '../store-device.js';
 import { driveStore } from '../store-drive.js';
 import { html, render, Button, Footer, Header, Notice, Tick, count, today } from './parts.js';
 import { Start } from './start.js';
 import { Add } from './files.js';
+import { WhichDivision } from './divisions.js';
 import { Levels } from './levels.js';
 import { Quiz, Review } from './quiz.js';
 import { Sorted } from './sorted.js';
@@ -17,10 +19,11 @@ import { ByEvent } from './byevent.js';
 import { Campaigns } from './campaigns.js';
 import { Rules } from './rules.js';
 import { NewYear } from './newyear.js';
+import { Report } from './report.js';
 
-const SCREENS = { add: Add, levels: Levels, quiz: Quiz, review: Review, sorted: Sorted, seasons: Seasons, season: Overview, shows: ByEvent, campaigns: Campaigns, rules: Rules, new: NewYear };
+const SCREENS = { add: Add, levels: Levels, quiz: Quiz, review: Review, sorted: Sorted, seasons: Seasons, season: Overview, shows: ByEvent, campaigns: Campaigns, rules: Rules, new: NewYear, report: Report };
 const remember = { get: () => { try { return localStorage.getItem('where'); } catch { return null; } }, set: (v) => { try { localStorage.setItem('where', v); } catch { /* it will ask again next time */ } } };
-const holds = (s) => { const y = Object.keys(s.seasons).length; return `${count(y, 'season')}, ${count(Object.keys(s.events).length, 'event')}`; };
+const holds = (s) => { const y = seasonYears(s).length; return `${s.divisions.length > 1 ? `${count(s.divisions.length, 'division')}, ` : ''}${count(y, 'season')}, ${count(Object.keys(s.events).length, 'event')}`; };
 
 export function save(name, text, type) {
   const url = URL.createObjectURL(new Blob([text], { type })), a = Object.assign(document.createElement('a'), { href: url, download: name });
@@ -29,7 +32,7 @@ export function save(name, text, type) {
 
 function makeApp(draw) {
   const held = heldCopy(), stores = { device: deviceStore(), drive: GOOGLE_CLIENT_ID ? driveStore({ clientId: GOOGLE_CLIENT_ID }) : null };
-  let saver = null;
+  let saver = null, seen = {};
 
   const app = {
     state: null, store: null, google: !!GOOGLE_CLIENT_ID, status: null, statusSay: null, savedAt: null, busy: false, problem: null,
@@ -40,13 +43,26 @@ function makeApp(draw) {
     at: [], where: remember.get(),
     changedAt: 0, // when the screen, or the question on it, last changed
 
+    div: null, // the division being looked at, null for all of them
+    /** What the review screens show: everything, or only the division they picked. */
+    look() {
+      const s = app.state, id = s.divisions.length > 1 && s.divisions.some((d) => d.id === app.div) ? app.div : null;
+      if (!id) return s;
+      if (seen.of !== s || seen.id !== id) seen = { of: s, id, state: only(s, id) };
+      return seen.state;
+    },
+    pick(id) { app.div = id; draw(); },
+
     /** Every change goes through here: it is on screen at once and on its way to being saved. */
     change(next) { app.state = typeof next === 'function' ? next(app.state) : next; app.problem = null; saver.save(app.state); draw(); },
     /** replace: the screen being left isn't one to come back to, so the browser's Back skips it. */
     go(to, { replace = false } = {}) { if (location.hash === '#' + to) app.moved(); else if (replace) location.replace('#' + to); else location.hash = to; },
     moved() {
       app.ask?.done(false); app.changedAt = Date.now();
-      app.at = location.hash.slice(1).split('/'); app.problem = null; draw(); scrollTo(0, 0);
+      const was = app.at; app.at = location.hash.slice(1).split('/'); app.problem = null; draw();
+      // one show after another on By event: the list stays where it is
+      if (app.at[0] === 'shows' && was[0] === 'shows' && was[1] === app.at[1]) return;
+      scrollTo(0, 0);
       document.querySelector('main h1')?.focus({ preventScroll: true });
     },
     tell(e) { app.problem = e?.say || 'That didn\'t work this time. Try it again.'; if (!e?.say) console.error(e); draw(); },
@@ -73,12 +89,14 @@ function makeApp(draw) {
       if (!Object.keys(app.state.events).length) return 'add';
       if (app.state.quiz) return 'quiz';
       if (app.sorted()) return 'seasons';
-      return app.begun() ? `new/${Math.max(...Object.keys(app.state.seasons))}` : 'levels';
+      return app.begun() ? `new/${Math.max(...seasonYears(app.state))}` : 'levels';
     },
     /** Has every show a level? */
     sorted: () => showList(app.state).every((s) => levelOf(app.state, s.key)),
     /** Has the first quiz been finished, or was there nothing to ask? */
     begun: () => Object.keys(app.state.shows).length > 0 || app.sorted(),
+    /** "Which division is this file?" Gives back { div }, { name, first } for a new one, or false to leave the file out. */
+    whichFile: (file) => app.confirm({ file }),
     /** One question at the top of the page. Gives back true for yes. A new question answers the one still open with no. */
     confirm: (question) => new Promise((answer) => { app.ask?.done(false); app.ask = { ...question, done: (yes) => { app.ask = null; draw(); answer(yes); } }; draw(); scrollTo(0, 0); }),
 
@@ -136,6 +154,7 @@ const Asking = ({ app }) => {
     <${Button} kind="primary" onClick=${() => app.resolve('mine')}>Keep this one<//><${Button} onClick=${() => app.resolve('theirs')}>Open that one<//><//>`;
   if (app.left) return html`<${Notice} title="You have changes from last time" text="They were kept on this computer but never saved.">
     <${Button} kind="primary" onClick=${app.saveLeft}>Save them<//><${Button} onClick=${app.dropLeft}>Leave them out<//><//>`;
+  if (app.ask?.file) return html`<${WhichDivision} app=${app} ask=${app.ask} key=${app.ask.file.name} />`;
   if (app.ask) return html`<${Notice} title=${app.ask.title} text=${app.ask.text}>
     <${Button} kind="primary" onClick=${() => app.ask.done(true)}>${app.ask.yes}<//><${Button} onClick=${() => app.ask.done(false)}>${app.ask.no}<//><//>`;
   return app.statusSay && app.status === 'offline' ? html`<${Notice} title="Not saved yet" text=${app.statusSay} />` : null;
@@ -157,7 +176,7 @@ const App = ({ app }) => {
   return html`<${Header} app=${app} end=${html`<${Status} app=${app} />`} />
     <${Asking} app=${app} /><${Unfinished} app=${app} />
     ${app.problem && html`<div class="ask"><p class="card warn" role="alert">${app.problem}</p></div>`}
-    <${Screen} app=${app} at=${app.at} key=${app.at.join('/')} />
+    <${Screen} app=${app} at=${app.at} key=${app.at.slice(0, 2).join('/')} />
     <${Footer} />`;
 };
 

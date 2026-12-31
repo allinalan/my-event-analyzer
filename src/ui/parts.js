@@ -1,6 +1,7 @@
 // The pieces every screen shares.
 import { html, render, useState, useEffect, useRef } from '../../vendor/preact-htm.js';
-import { closed } from '../numbers.js';
+import { closed, seasonYears } from '../numbers.js';
+import { divOfKey } from '../shows.js';
 
 export { html, render, useState, useEffect, useRef };
 
@@ -29,20 +30,30 @@ export const Header = ({ app, end }) => html`<header class="top">
 /** This computer's day, YYYY-MM-DD. */
 export const today = () => { const d = new Date(), two = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
 /** The seasons here, newest first. */
-export const yearsOf = (state) => Object.keys(state.seasons).map(Number).filter((y) => Object.values(state.events).some((e) => e.year === y)).sort((a, b) => b - a);
+export const yearsOf = (state) => seasonYears(state).filter((y) => Object.values(state.events).some((e) => e.year === y)).sort((a, b) => b - a);
 /** The season to open first: the newest with a month behind it. In January that is last year, not the one that just began. */
 export const leadOf = (state) => { const all = yearsOf(state); return all.find((y) => closed(state, y) > 0) ?? all[0]; };
-/** The season the address asks for, or the one to open first. */
-export const yearAt = (app) => { const asked = Number(app.at[1]); return yearsOf(app.state).includes(asked) ? asked : leadOf(app.state); };
+/** The season the address asks for, or the one to open first. state: what is being looked at, which can be one division. */
+export const yearAt = (app, state = app.look()) => { const asked = Number(app.at[1]); return yearsOf(state).includes(asked) ? asked : leadOf(state); };
 /** One tap to another season, on the same screen. */
-export const Years = ({ app, year }) => html`<nav class="seg" aria-label="Season">${yearsOf(app.state).map((y) => html`<a key=${y} href=${`#${app.at[0]}/${y}`} aria-current=${y === year ? 'page' : null}>${y}</a>`)}</nav>`;
+export const Years = ({ app, year }) => html`<nav class="seg" aria-label="Season">${yearsOf(app.look()).map((y) => html`<a key=${y} href=${`#${app.at[0]}/${y}`} aria-current=${y === year ? 'page' : null}>${y}</a>`)}</nav>`;
+/** What a division is called, or its number until it has a name. */
+export const divName = (state, id) => { const i = state.divisions.findIndex((d) => d.id === id); return i < 0 ? '' : state.divisions[i].name || `Division ${i + 1}`; };
+/** Which division a show is in, said only when more than one is on screen. */
+export const whose = (state, key) => (state.divisions.length > 1 ? divName(state, divOfKey(key)) : '');
+/** "A", "A and B", "A, B and C". */
+export const listed = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+/** One division or all of them, the same pick on every screen. Nothing here with only one. */
+export const Divisions = ({ app }) => app.state.divisions.length > 1 && html`<div class="line divs" role="group" aria-label="Division"><span class="muted" aria-hidden="true">Division</span><div class="chips">
+  ${[{ id: null, name: `All ${app.state.divisions.length}` }, ...app.state.divisions].map((d) => html`<button type="button" class="chip" key=${d.id} aria-pressed=${(app.look() === app.state ? null : app.div) === d.id ? 'true' : 'false'} onClick=${() => app.pick(d.id)}>${d.id ? divName(app.state, d.id) : d.name}</button>`)}</div></div>`;
+
 /** "Jan to Nov", or "" for a whole year. */
 export const span = (upTo) => (upTo === 12 ? '' : upTo === 1 ? 'Jan' : `Jan to ${MONTHS[upTo - 1]}`);
 
 const Nav = ({ app }) => {
   const years = app.state ? yearsOf(app.state) : [];
   if (!years.length || !app.begun()) return null; // first things first
-  const here = app.at[0] || 'seasons', y = yearAt(app);
+  const here = app.at[0] === 'report' ? 'season' : app.at[0] || 'seasons', y = yearAt(app);
   return html`<nav class="seg main-nav" aria-label="Main">${[['seasons', 'My seasons'], [`season/${y}`, 'Overview'], [`shows/${y}`, 'By event'], [`campaigns/${y}`, 'Campaigns'], ['rules', 'Rules']].map(([to, name]) => html`<a key=${name} href=${'#' + to} aria-current=${here === to.split('/')[0] ? 'page' : null}>${name}</a>`)}</nav>`;
 };
 
@@ -95,6 +106,16 @@ export const Bars = ({ months, before, height = 180 }) => {
     ${months.map((v, i) => { const mid = step * i + step / 2; return html`<g key=${i}>${before && col(before[i], mid - bar - 1, '#94A0B2')}${col(v, before ? mid + 1 : mid - bar / 2, '#C2410C')}</g>`; })}
   </svg><div class="letters">${MONTHS.map((m) => html`<span key=${m}>${m[0]}</span>`)}</div></div>`;
 };
+
+const wide = (v, most) => ({ width: `${most > 0 ? Math.max(0, Math.min(1, v / most)) * 100 : 0}%` });
+/** A bar whose end is lighter: the part that has nothing to be compared with. */
+export const shaded = (now, same, way) => (same === null || same === undefined || same >= now || now <= 0 ? {} : { background: `linear-gradient(${way}, #C2410C ${(same / now) * 100}%, #E9A27F ${(same / now) * 100}%)` });
+/** This season's bar with last season's under it, when there is one. same: how much of now can be compared. */
+export const Pair = ({ now, same = null, before = null, most }) => html`<div class="mb" aria-hidden="true"><div class="hbar"><i style=${{ ...wide(now, most), ...shaded(now, same, 'to right') }}></i></div>${before !== null && html`<div class="hbar"><i class="was" style=${wide(before, most)}></i></div>`}</div>`;
+export const OneBar = ({ value, most, was }) => html`<div class="hbar" aria-hidden="true"><i class=${was ? 'was' : ''} style=${wide(value, most)}></i></div>`;
+/** A whole cut in two. */
+export const Split = ({ share, kind = '' }) => html`<div class=${('stackbar ' + kind).trim()} aria-hidden="true"><i style=${{ flex: `${share} 1 0` }}></i><i style=${{ flex: `${1 - share} 1 0` }}></i></div>`;
+export const Badge = ({ state, level }) => { const i = state.levels.findIndex((l) => l.id === level); return i >= 0 && html`<span class=${'badge ' + levelClass(i, state.levels.length).replace('level', 'solid')}>${state.levels[i].name}</span>`; };
 
 const Swatch = ({ fill }) => html`<svg width="12" height="12" aria-hidden="true"><rect width="12" height="12" rx="3" fill=${fill} /></svg>`;
 export const Keys = ({ now, before }) => html`<div class="keys"><span><${Swatch} fill="#C2410C" />${now}</span>${before && html`<span><${Swatch} fill="#94A0B2" />${before}</span>`}</div>`;
