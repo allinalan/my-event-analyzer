@@ -1,7 +1,7 @@
 // More than one division: which one a file is, and a table of what is here for each.
 import { divOf } from '../shows.js';
 import { nameDivision, removeDivision } from '../state.js';
-import { html, useState, Button, Typed, count, divName, yearsOf } from './parts.js';
+import { html, useEffect, useRef, useState, Button, Typed, count, divName, yearsOf } from './parts.js';
 import { yearLine } from './files.js';
 
 /** The names someone can't use again. */
@@ -9,7 +9,7 @@ const taken = (state, name, but) => state.divisions.some((d) => d.id !== but && 
 
 /** The file doesn't say its division, so they do, once. The first time there are two, both get a name. */
 export const WhichDivision = ({ app, ask }) => {
-  const st = app.state, { name, got, ids } = ask.file, unnamed = st.divisions.length === 1 && !st.divisions[0].name;
+  const st = app.state, { name, got, ids, more } = ask.file, unnamed = st.divisions.length === 1 && !st.divisions[0].name;
   const [adding, setAdding] = useState(false), [first, setFirst] = useState(''), [fresh, setFresh] = useState(''), [problem, setProblem] = useState(null);
   const big = [...got.events].sort((a, b) => b.sales.total - a.sales.total)[0]?.name;
   const add = () => {
@@ -17,11 +17,13 @@ export const WhichDivision = ({ app, ask }) => {
     if (unnamed ? first.trim().toLowerCase() === fresh.trim().toLowerCase() : taken(st, fresh)) return setProblem(unnamed ? 'Give them two different names.' : `You already have a division called ${fresh.trim()}.`);
     ask.done({ name: fresh, first: unnamed ? first : null });
   };
+  const at = useRef(null); useEffect(() => { if (adding) at.current?.querySelector('input').focus(); }, [adding]);
   const field = (label, value, set) => html`<label class="ask-name"><span>${label}</span><input type="text" class="field" maxlength="30" value=${value} onInput=${(e) => { set(e.target.value); setProblem(null); }} onKeyDown=${(e) => { if (e.key === 'Enter') add(); }} /></label>`;
   return html`<section class="ask" role="alert"><div class="card warn stack">
-    <div><h2>Which division is this file?</h2><p class="muted wrap-any">${name} has ${count(got.events.length, 'event')} from ${got.years.join(' and ')}${big ? `, like ${big}` : ''}. The file doesn't say its division, so you tell us once. After that we know it by its event numbers.</p></div>
+    <div><h2>Which division is this file?</h2><p class="muted wrap-any">${name} has ${count(got.events.length, 'event')} from ${got.years.join(' and ')}${big ? `, like ${big}` : ''}. The file doesn't say its division. When you add it again, we'll know it by its event numbers.</p>
+      ${more && html`<p class="wrap-any"><strong>It has ${more.known} of ${unnamed ? 'the events already here' : `${divName(st, more.div)}'s events`}, and ${count(more.extra, 'other')}.</strong> If you left Division empty in VectorConnect, leave this file out. Then pick one division there and export it again.</p>`}</div>
     ${!adding ? html`<div class="chips">${ids.map((id) => html`<button type="button" class="chip" key=${id} onClick=${() => ask.done({ div: id })}>${unnamed ? 'The same one as before' : divName(st, id)}</button>`)}<button type="button" class="chip dashed" onClick=${() => setAdding(true)}>+ A new division</button></div>`
-      : html`<div class="line ends">${unnamed && field('The one already here is called', first, setFirst)}${field(unnamed ? 'This new one is called' : 'What is it called?', fresh, setFresh)}<${Button} kind="primary" onClick=${add}>Add it<//></div>`}
+      : html`<div class="line ends" ref=${at}>${unnamed && field('The one already here is called', first, setFirst)}${field(unnamed ? 'This new one is called' : 'What is it called?', fresh, setFresh)}<${Button} kind="primary" onClick=${add}>Add it<//></div>`}
     ${problem && html`<p class="small down wrap" role="alert">${problem}</p>`}
     <div class="line">${adding && html`<${Button} kind="link" onClick=${() => { setAdding(false); setProblem(null); }}>Back<//>`}<${Button} kind="link" onClick=${() => ask.done(false)}>Leave this file out<//></div>
   </div></section>`;

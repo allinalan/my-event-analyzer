@@ -65,7 +65,8 @@ export function heldCopy() {
     list: () => use('readonly', (k, give) => {
       const out = []; give(out);
       k.openCursor(IDBKeyRange.bound('held:', 'held:\uffff')).onsuccess = (e) => { const c = e.target.result; if (c) { out.push({ key: c.key, ...c.value }); c.continue(); } };
-    }).then((all) => all.sort((a, b) => b.at - a.at)),
+    // read like any saved copy, so one an older page left behind opens too. One that can't be read stays where it is.
+    }).then((all) => all.flatMap((h) => { try { return [{ ...h, state: parseState(JSON.stringify(h.state)) }]; } catch (e) { console.error(e); return []; } }).sort((a, b) => b.at - a.at)),
     drop: (one) => use('readwrite', (k) => { k.delete(one.key); }),
     clear: () => use('readwrite', (k) => { k.delete(mine); }),
   };

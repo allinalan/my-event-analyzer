@@ -61,8 +61,17 @@ run('seasons', {
     await sees(page, `▲ +${p.toFixed(1)}%`); await sees(page, `Jan to Nov: ${money(a.now.sales)}, was ${money(a.before.sales)}`); await shot(page, 'overview-1280');
   },
   'a season whose file is stale asks for a fresh one, and does not guess': async (t) => {
-    const page = await opened(t, { day: '2027-01-10', at: 'season/2026' }); await sees(page, 'Your 2026 file stops in November. Add a fresh one to finish it.'); assert.equal(await page.getByText('A guess, not real sales yet').count(), 0); await go(page, 'season/2025'); await review(page, 2025); assert.equal(await page.getByText(/Add a fresh/).count(), 0);
+    const page = await opened(t, { day: '2027-01-10', at: 'season/2026' }); await sees(page, 'Your 2026 file was saved Dec 30, before the year was over. Add a fresh one to finish it.'); assert.equal(await page.getByText('A guess, not real sales yet').count(), 0); await go(page, 'season/2025'); await review(page, 2025); assert.equal(await page.getByText(/Add a fresh/).count(), 0);
     const now = await opened(t, { day: '2026-12-03', at: 'season/2026' }); await review(now, 2026); await sees(now, 'A guess, not real sales yet'); assert.equal(await now.getByText(/Add a fresh/).count(), 0);
+  },
+  'a file saved a day or two early: once the year is over, no screen says it is still going': async (t) => {
+    const page = await opened(t, { day: '2027-03-10' }), no = /in progress|not over yet|so far|not yet|guess|\bNaN\b|undefined/i;
+    for (const at of ['season/2026', 'campaigns/2026', 'shows/2026', 'shows/2026/sunday%20swap%20meet', 'report/2026', 'seasons']) { await go(page, at); await page.waitForTimeout(80); assert.equal((await page.textContent('main')).match(no)?.[0], undefined, `${at}: ${(await page.textContent('main')).match(/.{0,60}(?:in progress|not over yet|so far|not yet|guess|NaN|undefined).{0,40}/i)?.[0]}`); }
+    const one = await open(t.browser, null); await one.clock.setFixedTime(new Date('2027-03-10T12:00:00Z')); await one.goto(t.site.url); await one.getByLabel('Open a backup file').setInputFiles(await backup([[await yearOf(2026), '2026-12-30']])); await head(one, 'My seasons'); await go(one, 'season/2026'); await sees(one, "That's from a file saved Dec 30, before the year was over."); assert.equal((await one.textContent('main')).match(no)?.[0], undefined);
+  },
+  'a first season that began in May stays finished when the next one is added': async (t) => {
+    const page = await open(t.browser, null); await page.clock.setFixedTime(new Date('2027-05-02T12:00:00Z')); await page.goto(t.site.url); await page.getByLabel('Open a backup file').setInputFiles(await backup([[(await yearOf(2026)).filter((e) => e.month > 3), '2027-01-05'], [(await yearOf(2027)).filter((e) => e.month < 4), '2027-05-02']])); await head(page, 'My seasons'); await go(page, 'season/2026');
+    await head(page, /^You sold .* in 2026$/); await sees(page, '2026 is finished'); assert.equal(await page.getByText(/so far|fresh one|stops in/i).count(), 0); await go(page, 'season/2027'); await sees(page, 'Your 2026 file has nothing from Jan to Apr.'); await sees(page, "So the two years can't be compared."); assert.deepEqual(page.problems, []);
   },
   'a finished season never shows a guess: it says how it ended, and the number to beat': async (t) => {
     const page = await open(t.browser, null); await page.clock.setFixedTime(new Date('2027-01-10T12:00:00Z')); await page.goto(t.site.url); await page.getByLabel('Open a backup file').setInputFiles(await backup([[await yearOf(2025, { grow: 0.9 }), '2026-01-04'], [await yearOf(2026), '2027-01-05']])); await head(page, 'My seasons');
@@ -87,6 +96,9 @@ run('seasons', {
   'a save that lands while they are typing never wipes what they typed': async (t) => {
     const page = await opened(t, { at: 'shows/2026' }), redraw = () => page.evaluate(() => { dispatchEvent(new Event('hashchange')); }); await line(page, 'Harbor Living Expo').click(); await story(page).getByRole('heading', { name: 'Harbor Living Expo' }).waitFor();
     const cost = page.getByLabel('Booth cost for Harbor Living Expo in 2026'), rate = page.getByLabel('What reps keep of each sale, before booth cost'); await cost.fill('1234'); await redraw(); await page.waitForTimeout(50); assert.equal(await cost.inputValue(), '1234'); await cost.press('Enter'); assert.equal(await cost.inputValue(), '$1,234'); await rate.fill('4'); await redraw(); await page.waitForTimeout(50); assert.equal(await rate.inputValue(), '4'); await rate.fill('41'); await rate.press('Enter'); assert.equal(await rate.inputValue(), '41');
+  },
+  'the tabs on By event keep the keyboard where it is': async (t) => {
+    const page = await opened(t, { at: 'shows/2026' }), grew = page.getByRole('button', { name: /^Grew/ }); await grew.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(60); assert.equal(await grew.evaluate((e) => e === document.activeElement), true); assert.equal(await grew.getAttribute('aria-pressed'), 'true');
   },
   'a renamed show is joined into one row, and can be split again': async (t) => {
     const page = await opened(t, { at: 'shows/2026' }); await line(page, 'Harbor Living Expo').click(); await page.getByLabel('Same show as Harbor Living Expo').selectOption({ label: 'Harbor Home Show' }); await sees(page, 'Also called Harbor Home Show');

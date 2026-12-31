@@ -1,5 +1,5 @@
 // What a season says: is it over, where will it land, what changed, what to look at, and one show's story.
-import { byEvent, campaigns, divsIn, fair, finished, groups, lost, season, seasonYears } from './numbers.js';
+import { byEvent, campaigns, closed, divsIn, fair, finished, gap, groups, lost, once, season, seasonYears } from './numbers.js';
 import { costOf, divOf, divOfKey, keyOf, kindOf, levelOf, mark, titles, worked } from './shows.js';
 import { only } from './state.js';
 
@@ -8,14 +8,18 @@ const workedIn = (state, year) => Object.values(state.events).filter((e) => e.ye
 
 // ---- is the year over? ----
 
-/** running; late: the last two weeks of December, too close to guess; done: its file holds the whole year; stale: the year is over and its file isn't. */
+/** running; late: the last two weeks of December, too close to guess; done: its files were saved after it ended; stale: the year is over and a file was saved before that. */
 export function phase(state, year, today) {
-  if (finished(state, year) === 12) return 'done';
+  if (closed(state, year) === 12) return 'done';
   if (today >= `${year + 1}`) return 'stale';
   return today >= `${year}-12-15` ? 'late' : 'running';
 }
-/** The divisions whose file doesn't hold the whole year, and the last month each does. */
-export const stops = (state, year) => divsIn(state, year).map((id) => ({ id, upTo: finished(state, year, id) })).filter((d) => d.upTo < 12);
+/** Nothing in it can be called "so far" any more, whatever its file holds. */
+export const ended = (state, year, today) => ['done', 'stale'].includes(phase(state, year, today));
+/** The divisions whose file was saved before the year was over, and the day it was. */
+export const stops = (state, year) => divsIn(state, year).filter((id) => closed(state, year, id) < 12).map((id) => ({ id, saved: state.seasons[mark(id) + year].asOf }));
+/** Campaigns that look left out of a file: [{ id, year, from }]. */
+export const gaps = (state, year) => divsIn(state, year).map((id) => ({ id, year, from: gap(state, year, id)?.from })).filter((g) => g.from !== undefined);
 /** The days a year's files were saved, oldest first, each once. */
 export const savedOn = (state, year) => [...new Set(divsIn(state, year).map((d) => state.seasons[mark(d) + year].asOf))].sort();
 
@@ -39,6 +43,7 @@ export function guess(state, year, today) {
     }
     low += Math.min(...each); high += Math.max(...each); mid += each.reduce((a, b) => a + b, 0) / each.length;
   }
+  if (mid <= 0) return null;
   return { sold: sales(list), low, high, mid, seasons: [...used].sort(), upTo: ends.size === 1 ? [...ends][0] : null };
 }
 
@@ -95,7 +100,7 @@ export function best(state, year) {
   return { month: { month: m.month, sales: m.now }, campaign: { name: top.name, sales: top.sales }, show: show ?? null };
 }
 /** Every division's own season, biggest first. */
-export const eachDivision = (state, year) => divsIn(state, year).map((id) => { const one = only(state, id); return { id, ...season(one, year), had: seasonYears(one).includes(year - 1) }; }).sort((a, b) => b.sales - a.sales);
+export const eachDivision = once('eachDivision', (state, year) => divsIn(state, year).map((id) => { const one = only(state, id); return { id, ...season(one, year), had: seasonYears(one).includes(year - 1) }; }).sort((a, b) => b.sales - a.sales));
 
 // ---- one show, one month, one campaign ----
 
@@ -104,16 +109,16 @@ export function story(state, key, year) {
   const div = divOfKey(key), events = Object.values(state.events).filter((e) => worked(e) && keyOf(state, e) === key);
   const years = seasonYears(state).filter((y) => state.seasons[mark(div) + y]).sort((a, b) => a - b).map((y) => {
     const l = events.filter((e) => e.year === y);
-    return { year: y, sales: sales(l), orders: orders(l), dates: l.length, booth: part(l), over: finished(state, y, div) === 12 };
+    return { year: y, sales: sales(l), orders: orders(l), dates: l.length, booth: part(l), over: closed(state, y, div) === 12 };
   });
   let run = 0;
   for (let y = year; ; y--) { const r = byEvent(state, y).find((x) => x.key === key), step = r?.status === 'grew' || r?.status === 'shrank' ? Math.sign(r.change) : 0; if (!step || run * step < 0) break; run += step; }
-  const ranked = byEvent(state, year).filter((r) => r.dates), at = ranked.findIndex((r) => r.key === key);
-  return { years, run, rank: at < 0 ? null : at + 1, of: ranked.length, share: at < 0 ? null : ranked[at].now / season(state, year).sales, cost: costOf(state, year, key), months: [...new Set(events.map((e) => e.month))].sort((a, b) => a - b) };
+  const all = season(state, year).sales, ranked = byEvent(state, year).filter((r) => r.dates), at = ranked.findIndex((r) => r.key === key);
+  return { years, run, rank: at < 0 ? null : at + 1, of: ranked.length, share: at < 0 || all <= 0 ? null : ranked[at].now / all, cost: costOf(state, year, key), months: [...new Set(events.map((e) => e.month))].sort((a, b) => a - b) };
 }
 
 /** What sold from month a up to month b: shows biggest first, everything else by group. now and before are the months that can be compared, null when none can. */
-export function within(state, year, a, b) {
+export const within = once('within', (state, year, a, b) => {
   const f = fair(state, year), list = workedIn(state, year).filter((e) => e.month >= a && e.month < b), last = workedIn(state, year - 1).filter((e) => e.month >= a && e.month < b && f.inside(e));
   const title = titles(state), can = a < f.most, rows = new Map(), row = (e) => { const k = keyOf(state, e); if (!rows.has(k)) rows.set(k, { now: [], before: [] }); return rows.get(k); };
   for (const e of list) row(e).now.push(e); for (const e of last) row(e).before.push(e);
@@ -126,7 +131,7 @@ export function within(state, year, a, b) {
     groups: groupsHere.map((g) => ({ id: g.id, label: g.label, ...joined(all.filter((x) => x.kind === g.id)) })).filter((g) => g.count),
     byLevel: [...state.levels.map((l) => ({ id: l.id, label: l.name, ...joined(all.filter((x) => x.level === l.id)) })), { id: null, label: 'Not sorted yet', ...joined(all.filter((x) => x.level === null)) }, ...groupsHere.map((g) => ({ id: g.id, label: g.label, ...joined(all.filter((x) => x.kind === g.id)) }))].filter((l) => l.count || l.before),
   };
-}
+});
 
 /** For each campaign, up to three seasons of the same months and the same divisions: [[{ year, sales }]], oldest first. A season that can't be set beside the others is left out. */
 export function campaignSeasons(state, year) {

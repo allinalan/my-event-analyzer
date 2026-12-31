@@ -42,25 +42,27 @@ export const Add = ({ app }) => {
   async function read(files) {
     setReading(true); setNotes([]);
     const said = [], tell = (n) => { said.push(n); setNotes([...said]); }, name = (id) => divName(app.state, id), leftOut = (file) => tell({ name: file.name, text: 'Left out. Nothing here changed.' });
+    // they went to another page instead of answering: the rest waits, and it says so there
+    const stopped = (file) => { if (app.at[0] === 'add') return false; const rest = files.slice(files.indexOf(file)); app.tell({ say: `${rest.length === 1 ? `${file.name} wasn't added` : `${rest.length} files weren't added`}, because this page was left before the question was answered. Go back to Add new file and drop ${rest.length === 1 ? 'it' : 'them'} in again.` }); return true; };
     for (const file of files) {
       try {
         const got = readExport(await rowsOf(file)), to = whichDivision(app.state, got);
         if (to.mixed) throw new FileProblem(`This file has events from ${listed(to.mixed.map(name))}. Pick one division in VectorConnect, then export it again.`);
         let div = to.div, fresh = null;
         if (!div) {
-          const told = await app.whichFile({ name: file.name, got, ids: to.ask });
-          if (!told) { leftOut(file); continue; }
+          const told = await app.whichFile({ name: file.name, got, ids: to.ask, more: to.more });
+          if (!told) { if (stopped(file)) return; leftOut(file); continue; }
           if (told.div) div = told.div; else fresh = told;
         }
         const { doubt } = fresh ? {} : addFile(app.state, got, div).summary;
         // with one division, saying it is the same one was the answer already
         if ((doubt === 'older' || (doubt && app.state.divisions.length > 1)) && !await app.confirm(doubt === 'division'
           ? { title: `Is this really ${name(div)}?`, text: `Most of the events already in ${name(div)} for those dates aren't in this file.`, yes: 'Yes, add it', no: 'No, leave it out' }
-          : { title: 'This file is older', text: `It was exported ${day(got.exported)}, before the one you already added. It would put older numbers back.`, yes: 'Use it anyway', no: 'Keep what\'s here' })) { leftOut(file); continue; }
+          : { title: 'This file is older', text: `It was exported ${day(got.exported)}, before the one you already added. It would put older numbers back.`, yes: 'Use it anyway', no: 'Keep what\'s here' })) { if (stopped(file)) return; leftOut(file); continue; }
         // worked out after the answer: something else can have changed while the question was up
         let now = app.state;
         if (fresh) { if (fresh.first) now = nameDivision(now, now.divisions[0].id, fresh.first); now = addDivision(now, fresh.name); div = now.divisions.at(-1).id; }
-        const { state, summary } = addFile(now, got, div), others = state.divisions.length - 1;
+        const { state, summary } = addFile(now, got, div, !!fresh), others = state.divisions.length - 1;
         app.change(state); app.added = Math.max(app.added ?? 0, ...got.years);
         tell({ name: file.name, text: `Added ${got.years.join(' and ')}${others ? ` to ${name(div)}` : ''}: ${count(summary.added, 'new event')}${summary.updated ? `, ${summary.updated} brought up to date` : ''}.${others ? ` Your other ${others === 1 ? 'division wasn\'t' : `${others} divisions weren't`} touched.` : ''}` });
         if (summary.elsewhere.length) { const ids = [...new Set(summary.elsewhere.map((id) => divOf(state.events[id])))], one = summary.elsewhere.length === 1; tell({ name: '', text: `${count(summary.elsewhere.length, 'event')} in this file ${one ? 'is' : 'are'} already in ${listed(ids.map(name))}. ${one ? 'It stays there and is' : 'They stay there and are'} counted once.` }); }

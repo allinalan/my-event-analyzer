@@ -54,12 +54,15 @@ function makeApp(draw) {
     pick(id) { app.div = id; draw(); },
 
     /** Every change goes through here: it is on screen at once and on its way to being saved. */
-    change(next) { app.state = typeof next === 'function' ? next(app.state) : next; app.problem = null; saver.save(app.state); draw(); },
+    change(next) { app.state = typeof next === 'function' ? next(app.state) : next; if (!app.state.divisions.some((d) => d.id === app.div)) app.div = null; app.problem = null; saver.save(app.state); draw(); },
     /** replace: the screen being left isn't one to come back to, so the browser's Back skips it. */
     go(to, { replace = false } = {}) { if (location.hash === '#' + to) app.moved(); else if (replace) location.replace('#' + to); else location.hash = to; },
     moved() {
       app.ask?.done(false); app.changedAt = Date.now();
-      const was = app.at; app.at = location.hash.slice(1).split('/'); app.problem = null; draw();
+      const was = app.at; app.at = location.hash.slice(1).split('/'); app.problem = null;
+      // a tap on a division in the Overview's table is a step Back can undo
+      if (app.at[0] === 'season') { if (app.at[2]) app.div = app.at[2]; else if (was[0] === 'season' && was[2] && was[1] === app.at[1]) app.div = null; }
+      draw();
       // one show after another on By event: the list stays where it is
       if (app.at[0] === 'shows' && was[0] === 'shows' && was[1] === app.at[1]) return;
       scrollTo(0, 0);

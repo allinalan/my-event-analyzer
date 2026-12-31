@@ -1,6 +1,6 @@
 // One season's review: how it went, why, where it will land, what to look at, and its shape.
-import { campaigns, divsIn, fair, finished, season } from '../numbers.js';
-import { best, boothSplit, eachDivision, guess, lookAt, phase, savedOn, stops, topShows, whatChanged } from '../review.js';
+import { campaigns, closed, divsIn, fair, season } from '../numbers.js';
+import { best, boothSplit, eachDivision, ended, gaps, guess, lookAt, phase, savedOn, stops, topShows, whatChanged } from '../review.js';
 import { html, useState, Button, Change, Divisions, Keys, MONTHS, Pair, Split, Title, Years, count, day, divName, listed, money, pct, shaded, signed, span, today, whose, yearAt } from './parts.js';
 
 export const LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -10,10 +10,11 @@ const percent = (n) => `${Math.round(n * 100)}%`;
 /** The season in a sentence: { start, word, up, end, lead }. word is the part in color, null when there is nothing to compare. */
 export function headline(state, year, on) {
   const s = season(state, year), a = s.against, is = phase(state, year, on), n = divsIn(state, year).length, together = n > 1 ? `All ${n} divisions together: ${money(s.sales)}.` : '';
-  const p = a && pct(a.now.sales, a.before.sales);
+  const p = a && pct(a.now.sales, a.before.sales), over = ended(state, year, on), saved = savedOn(state, year);
   if (!p) {
-    const early = divsIn(state, year - 1).length > 0 ? `No finished month to compare with ${year - 1} yet.` : is === 'done' ? 'The whole year, start to finish.' : `So far, from ${savedOn(state, year).length > 1 ? 'files' : 'a file'} saved ${listed(savedOn(state, year).slice(-1).map(day))}.`;
-    return { start: s.sales === 0 ? `Nothing sold in ${year} yet` : is === 'done' ? `You sold ${money(s.sales)} in ${year}` : `You've sold ${money(s.sales)} in ${year}`, word: null, up: true, end: '', lead: [together, early].filter(Boolean).join(' ') };
+    const from = `from ${saved.length > 1 ? 'files' : 'a file'} saved ${day(saved.at(-1))}`, shape = is === 'done' ? 'The whole year, start to finish.' : over ? `That's ${from}, before the year was over.` : `So far, ${from}.`;
+    const why = !divsIn(state, year - 1).length ? '' : a ? `Nothing sold in the same months of ${year - 1} to compare with.` : !closed(state, year) || !closed(state, year - 1) ? `No finished month to compare with ${year - 1} yet.` : `There are no months to compare with ${year - 1}.`;
+    return { start: s.sales === 0 ? `Nothing sold in ${year}${over ? '' : ' yet'}` : over ? `You sold ${money(s.sales)} in ${year}` : `You've sold ${money(s.sales)} in ${year}`, word: null, up: true, end: '', lead: [together, shape, why].filter(Boolean).join(' ') };
   }
   const even = /^[+−]0\.0%$/.test(p), up = a.now.sales >= a.before.sales, done = is === 'done' && a.upTo === 12, months = span(a.upTo);
   const lead = together ? `${together} ${a.now.sales === s.sales && !months ? `${year - 1} was ${money(a.before.sales)}.` : `Compared${months ? `, ${months}` : ''}: ${money(a.now.sales)} against ${money(a.before.sales)}.`}`
@@ -23,16 +24,16 @@ export function headline(state, year, on) {
 export const Headline = ({ h }) => html`${h.start}${h.word && html`<span class=${h.up ? 'goes-up' : 'goes-down'}>${h.word}</span>`}${h.end}`;
 
 export const Overview = ({ app }) => {
-  const st = app.look(), y = yearAt(app), on = today(), s = season(st, y), a = s.against, whole = a && !span(a.upTo), is = phase(st, y, on), h = headline(st, y, on), g = guess(st, y, on), changed = whatChanged(st, y);
+  const st = app.look(), y = yearAt(app), on = today(), s = season(st, y), a = s.against, whole = a && !span(a.upTo), is = phase(st, y, on), over = ended(st, y, on), h = headline(st, y, on), g = guess(st, y, on), changed = whatChanged(st, y);
   const Stat = ({ name, value, now, before }) => html`<div class="card"><div class="muted">${name}</div><div class="stat num">${value}</div>${a && html`<div class="small"><${Change} now=${now} before=${before} than=${a.year} /></div>`}</div>`;
   const cards = [a && changed.length > 0 && html`<${Changed} key="changed" parts=${changed} against=${a} />`, g ? html`<${Guess} key="guess" g=${g} year=${y} />` : is === 'done' && html`<${Finished} key="done" state=${st} year=${y} on=${on} />`, !divsIn(st, y - 1).length && html`<${Before} key="before" year=${y - 1} />`].filter(Boolean);
   return html`<main class="review">
     <${Divisions} app=${app} />
     <${Title} lead=${h.lead} end=${html`<div class="line"><a class="btn" href=${`#report/${y}`}>Print a season report</a><${Years} app=${app} year=${y} /></div>`}><${Headline} h=${h} /><//>
-    <${Fresh} state=${st} year=${y} is=${is} /><${Fair} state=${st} year=${y} word=${h.word} />
+    <${Fresh} state=${st} year=${y} is=${is} /><${Fair} state=${st} year=${y} />
     ${st.divisions.length > 1 && html`<${Each} app=${app} state=${st} year=${y} total=${s} />`}
     <div class="stats">
-      <div class="card wide"><div class="muted">${is === 'done' ? 'Sales' : 'Sales so far'}</div><div class="total num">${money(s.sales)}</div>
+      <div class="card wide"><div class="muted">${over ? 'Sales' : 'Sales so far'}</div><div class="total num">${money(s.sales)}</div>
         ${a && html`<div><${Change} now=${a.now.sales} before=${a.before.sales} /> <span class="muted">${!whole || a.now.sales !== s.sales ? `${span(a.upTo) || 'Compared'}: ${money(a.now.sales)}, was` : 'was'} ${money(a.before.sales)}</span></div>`}</div>
       <${Stat} name="Orders" value=${s.orders.toLocaleString('en-US')} now=${a?.now.orders} before=${a?.before.orders} />
       <${Stat} name="Average order" value=${s.average === null ? '–' : money(s.average)} now=${a?.now.average} before=${a?.before.average} />
@@ -48,17 +49,20 @@ export const Overview = ({ app }) => {
 /** The year is over and a file isn't. */
 const Fresh = ({ state, year, is }) => {
   if (is !== 'stale') return null;
-  const at = stops(state, year), many = state.divisions.length > 1, till = (d) => (d.upTo ? LONG[d.upTo - 1] : 'January');
-  return html`<div class="card warn split mid"><p class="strong">${at.length === 1 ? `Your ${many ? `${divName(state, at[0].id)} ` : ''}${year} file stops in ${till(at[0])}. Add a fresh one to finish it.`
-    : `These ${year} files stop early: ${listed(at.map((d) => `${divName(state, d.id)} in ${till(d)}`))}. Add fresh ones to finish the year.`}</p><a class="btn" href="#add">Add new file</a></div>`;
+  const at = stops(state, year), many = state.divisions.length > 1;
+  return html`<div class="card warn split mid"><p class="strong">${at.length === 1 ? `Your ${many ? `${divName(state, at[0].id)} ` : ''}${year} file was saved ${day(at[0].saved)}, before the year was over. Add a fresh one to finish it.`
+    : `These ${year} files were saved before the year was over: ${listed(at.map((d) => divName(state, d.id)))}. Add fresh ones to finish it.`}</p><a class="btn" href="#add">Add new file</a></div>`;
 };
 
-/** Which divisions the comparison leaves out, and why. */
-export const Fair = ({ state, year, word }) => {
-  const { left, short } = fair(state, year), name = (d) => divName(state, d.id), now = left.filter((d) => d.year === year - 1), old = left.filter((d) => d.year === year);
-  if (!word || (!left.length && !short.length)) return null;
+const CAMPAIGN = { 0: 'Jan to Apr', 4: 'May to Aug', 8: 'Sep to Dec' };
+/** What the comparison leaves out, and why: divisions with only one of the years, files that go less far, and campaigns that look left out of a file. */
+export const Fair = ({ state, year }) => {
+  const f = fair(state, year), empty = divsIn(state, year - 1).length ? [...gaps(state, year), ...gaps(state, year - 1)].filter((g) => f.upTo.has(g.id)) : [], many = state.divisions.length > 1;
+  const left = f.most ? f.left : [], short = f.short.filter((d) => !empty.some((g) => g.id === d.id)), name = (d) => divName(state, d.id), now = left.filter((d) => d.year === year - 1), old = left.filter((d) => d.year === year);
+  if (!left.length && !short.length && !empty.length) return null;
   const its = (l) => (l.length === 1 ? 'Its' : 'Their'), none = (l, y) => `${listed(l.map(name))} ${l.length === 1 ? 'has' : 'have'} no ${y} file yet.`;
   return html`<div class="card soft">
+    ${empty.map((g) => html`<p key=${`${g.id} ${g.year}`}><strong>Your ${many ? `${name(g)} ` : ''}${g.year} file has nothing from ${CAMPAIGN[g.from]}.</strong> ${f.upTo.get(g.id) ? `So the two years are compared for ${span(f.upTo.get(g.id))} only.` : 'So the two years can\'t be compared.'} If you did sell then, export the whole year and <a href="#add">add it again</a>.</p>`)}
     ${now.length > 0 && html`<p><strong>${none(now, year - 1)}</strong> ${its(now)} sales are in the total, but not in the comparison, so it stays fair. <a href="#add">Add ${now.length === 1 ? 'it' : 'them'}</a></p>`}
     ${old.length > 0 && html`<p><strong>${none(old, year)}</strong> ${its(old)} ${year - 1} sales are left out, so the comparison stays fair. <a href="#add">Add ${old.length === 1 ? 'it' : 'them'}</a></p>`}
     ${short.length > 0 && html`<p>${listed(short.map((d) => `${name(d)} is compared ${d.upTo ? `for ${span(d.upTo)} only` : 'from its first finished month on'}`))}. That's how far ${short.length === 1 ? 'its files go' : 'their files go'}.</p>`}
@@ -68,7 +72,7 @@ export const Fair = ({ state, year, word }) => {
 const Each = ({ app, state, year, total }) => {
   const rows = eachDivision(state, year), most = Math.max(...rows.flatMap((r) => [r.sales, r.against?.before.sales ?? 0])), a = total.against;
   return html`<section class="card"><div class="split mid"><h2>Your divisions</h2><${Keys} now=${year} before=${a?.year} /></div>
-    <div class="dvs">${rows.map((r) => html`<button type="button" class="dv" key=${r.id} onClick=${() => { app.pick(r.id); scrollTo(0, 0); }}><span><strong>${divName(state, r.id)}</strong><span class="muted small">${count(r.worked, 'event')}</span></span>
+    <div class="dvs">${rows.map((r) => html`<button type="button" class="dv" key=${r.id} onClick=${() => app.go(`season/${year}/${r.id}`)}><span><strong>${divName(state, r.id)}</strong><span class="muted small">${count(r.worked, 'event')}</span></span>
       <${Pair} now=${r.sales} before=${r.against?.before.sales ?? null} most=${most} /><strong class="num r">${money(r.sales)}</strong>
       <span class="r small">${r.against ? html`<${Change} now=${r.against.now.sales} before=${r.against.before.sales} />` : html`<span class="muted">${r.had ? 'Too early' : 'First season'}</span>`}</span><span class="chev" aria-hidden="true">›</span></button>`)}
       <div class="dv sum"><strong>All ${rows.length}</strong><span></span><strong class="num r">${money(total.sales)}</strong><span class="r small">${a && html`<${Change} now=${a.now.sales} before=${a.before.sales} />`}</span><span></span></div></div>
@@ -127,7 +131,7 @@ const short = (n) => (n >= 1000 ? `$${+(n / 1000).toFixed(1)}K` : `$${+n.toFixed
 export const Lighter = ({ year }) => html`<p class="muted small">The lighter part has no ${year} to compare with.</p>`;
 /** Last season's bar is only the divisions and months that can be compared; the readout says both sides of that. */
 export const Months = ({ state, year, against, still }) => {
-  const [on, setOn] = useState(null), { months } = campaigns(state, year), over = finished(state, year), max = top(Math.max(...months.flatMap((m) => [m.now, m.before ?? 0])));
+  const [on, setOn] = useState(null), { months } = campaigns(state, year), over = ended(state, year, today()) ? 12 : closed(state, year), max = top(Math.max(...months.flatMap((m) => [m.now, m.before ?? 0])));
   const say = (m) => `${MONTHS[m.month]}: ${money(m.now)}${m.before !== null ? (m.same === m.now ? `, was ${money(m.before)}` : `. Compared: ${money(m.same)}, was ${money(m.before)}`) : m.month >= over ? ' so far' : ''}`;
   const bar = (v, kind, more) => html`<i class=${kind} style=${{ height: `${(Math.max(0, v) / max) * 100}%`, ...more }}></i>`, part = months.some((m) => m.same !== null && m.same < m.now), letter = (i) => html`<span class="letter"><span>${MONTHS[i][0]}</span><span>${MONTHS[i].slice(1)}</span></span>`;
   const bars = (m) => html`<span class="bars">${m.before !== null && bar(m.before, 'was')}${bar(m.now, 'now', shaded(m.now, m.same, 'to top'))}</span>`;

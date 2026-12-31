@@ -1,6 +1,6 @@
 // One season on one sheet of paper, for the browser's own print.
 import { byEvent, campaigns, season } from '../numbers.js';
-import { eachDivision, guess, lookAt, phase, topShows, whatChanged } from '../review.js';
+import { eachDivision, ended, guess, lookAt, topShows, whatChanged } from '../review.js';
 import { html, Button, Change, Divisions, Keys, Title, Years, day, divName, listed, money, today, whose, yearAt } from './parts.js';
 import { Headline, Months, Why, about, headline } from './overview.js';
 import { partOf } from './campaigns.js';
@@ -18,13 +18,13 @@ export const Report = ({ app }) => {
     <div class="desk"><article class=${many ? 'paper tight' : 'paper'}>
       <div class="split mid"><strong>Event Analyzer${only && `, ${only}`}</strong><span class="muted">Season report, ${day(on)}, ${on.slice(0, 4)}</span></div>
       <div><p class="paper-head"><${Headline} h=${h} /></p><p class="muted">${h.lead}${g && ` On pace for about ${about(g.mid)}, which is a guess.`}</p></div>
-      <div class="st"><${Stat} name=${phase(st, y, on) === 'done' ? 'Sales' : 'Sales so far'} value=${money(s.sales)} now=${a?.now.sales} before=${a?.before.sales} /><${Stat} name="Orders" value=${s.orders.toLocaleString('en-US')} now=${a?.now.orders} before=${a?.before.orders} />
+      <div class="st"><${Stat} name=${ended(st, y, on) ? 'Sales' : 'Sales so far'} value=${money(s.sales)} now=${a?.now.sales} before=${a?.before.sales} /><${Stat} name="Orders" value=${s.orders.toLocaleString('en-US')} now=${a?.now.orders} before=${a?.before.orders} />
         <${Stat} name="Average order" value=${s.average === null ? '–' : money(s.average)} now=${a?.now.average} before=${a?.before.average} /><${Stat} name="Events worked" value=${s.worked} now=${a?.now.worked} before=${a?.before.worked} /></div>
       <div><div class="split mid"><h2>Sales by month</h2><${Keys} now=${y} before=${a?.year} /></div><${Months} state=${st} year=${y} against=${a} still /></div>
       <div class="flow">
         ${many && html`<div><h2>Divisions</h2>${divs.slice(0, MOST).map((d) => html`<div class="pair" key=${d.id}><span>${divName(st, d.id)}</span><span class="r"><strong class="num">${money(d.sales)}</strong> <${Change} now=${d.against?.now.sales} before=${d.against?.before.sales} /></span></div>`)}${rest.length > 0 && html`<div class="pair"><span>${rest.length} more</span><strong class="num">${money(rest.reduce((t, d) => t + d.sales, 0))}</strong></div>`}</div>`}
         ${changed.length > 0 && html`<div><h2>What changed</h2><${Why} parts=${changed} /></div>`}
-        <div><h2>Campaigns</h2>${three.map((c) => html`<div class="pair" key=${c.name}><span>${c.name}${partOf(c) && html` <span class="muted">${partOf(c)}</span>`}</span><span class="r"><strong class="num">${money(c.now ?? c.sales)}</strong> <${Change} now=${c.now} before=${c.before} /></span></div>`)}</div>
+        <div><h2>Campaigns</h2>${three.map((c) => html`<div class="pair" key=${c.name}><span>${c.name}${partOf(c) && html` <span class="muted">${c.now === c.sales ? '' : 'compared '}${partOf(c)}</span>`}</span><span class="r"><strong class="num">${money(c.sales)}</strong> <${Change} now=${c.now} before=${c.before} /></span></div>`)}</div>
         ${best.length > 0 && html`<div><h2>Top shows</h2>${best.map((r, i) => html`<div class="pair" key=${r.key}><span>${i + 1}. ${name(r)}</span><strong class="num">${money(r.now)}</strong></div>`)}</div>`}
         ${look.length > 0 && html`<div><h2>What to look at</h2>${look.map(([what, list]) => html`<div class="pair" key=${what}><span class="muted">${what}</span><span class="r">${firsts(list)}</span></div>`)}</div>`}
       </div>

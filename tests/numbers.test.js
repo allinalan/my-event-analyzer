@@ -89,6 +89,10 @@ test('lost money: what reps keep, minus the booth cost', () => {
   near(lost(setCost(two(), 2026, 'elm grove fair', 6500), 2026).shows[0].amount, -1250);
 });
 
+test('levels add up to both seasons, even one that sold only last year', () => {
+  const s = addFile(addFile(emptyState(), file([ev('1', 'Service Day', '2025-03-03', 500), ev('2', 'Elm Grove Fair', '2025-03-04', 5000)], '2026-01-04')).state, file([ev('3', 'Elm Grove Fair', '2026-03-04', 5000)], '2027-01-04')).state, t = season(s, 2026);
+  near(t.byLevel.reduce((a, l) => a + l.before, 0), t.against.before.sales); near(t.byLevel.reduce((a, l) => a + l.sales, 0), t.sales);
+});
 test('service and realtor events are compared by total, finished months only', () => {
   const s = addFile(addFile(emptyState(), file([ev('1', 'Sharpening Service Event', '2025-03-03', 500), ev('2', 'Free Service Day', '2025-12-03', 900), ev('3', 'Elm Grove Fair', '2025-03-04', 5000)], '2026-01-04')).state,
     file([ev('4', 'Service Saturday', '2026-04-04', 700), ev('5', 'Service Event December', '2026-12-05', 300), ev('6', 'Elm Grove Fair', '2026-03-04', 5000)], '2026-12-20')).state;
@@ -145,9 +149,9 @@ test("one campaign's file on top of half a season doesn't finish the months it d
   const s = seasonsOf([shows(2025, 0, 12), '2026-01-05'], [shows(2026, 0, 5), '2026-06-02'], [shows(2026, 0, 4), '2026-09-05']);
   assert.equal(finished(s, 2026), 5); assert.equal(s.seasons[2026].asOf, '2026-06-02'); near(season(s, 2026).against.now.sales, season(s, 2026).against.before.sales); assert.ok(!byEvent(s, 2026).some((r) => r.status === 'gone'));
 });
-test("last year's file holds only one campaign: only those months are compared, and it asks for a fresh one", () => {
+test("last year's file holds only one campaign: only those months are compared", () => {
   const s = seasonsOf([shows(2025, 0, 4), '2026-01-05'], [shows(2026, 0, 12), '2026-12-31']);
-  assert.equal(season(s, 2026).against.upTo, 4); near(season(s, 2026).against.now.sales, 8000); assert.ok(!byEvent(s, 2026).some((r) => r.status === 'new')); assert.equal(overdue(s, 2025, '2026-12-31'), true);
+  assert.equal(season(s, 2026).against.upTo, 4); near(season(s, 2026).against.now.sales, 8000); assert.ok(!byEvent(s, 2026).some((r) => r.status === 'new')); assert.equal(overdue(s, 2025, '2026-12-31'), false, 'a fresh file would say the same');
   const late = seasonsOf([shows(2025, 8, 12), '2026-01-05'], [shows(2026, 0, 12), '2026-12-31']); assert.equal(season(late, 2026).against, null);
 });
 test('campaign files added one after another end up a whole year', () => {

@@ -28,13 +28,13 @@ export function closed(state, year, div) {
   return d === new Date(Date.UTC(y, m, 0)).getUTCDate() ? m : m - 1;
 }
 /**
- * How many months, counted from January, this season really holds: over when the file was saved, and in it. A campaign with
- * nothing at all, where the season before or after has several, was never in the file, so it isn't "nothing sold".
+ * A campaign that was over when the file was saved and has nothing at all in it, where the season before or after has several.
+ * It may never have been in the file, so it can't be called "nothing sold". { from, upTo }: its first month, and the months
+ * before it that can be trusted. Null when there is none. This limits what is compared; it never says a year isn't over.
  */
-export function finished(state, year, div) {
-  if (!div) return least(state, year, (d) => finished(state, year, d));
+export function gap(state, year, div) {
   const over = closed(state, year, div), here = new Set(), near = [new Map(), new Map()];
-  if (!over) return 0;
+  if (!over) return null;
   for (const e of Object.values(state.events)) {
     if (divOf(e) !== div) continue;
     // a booking counts here: it shows the file went that far
@@ -44,15 +44,20 @@ export function finished(state, year, div) {
   for (let from = 0; from < over; from += 4) {
     const months = [0, 1, 2, 3].map((i) => from + i);
     if (months.some((m) => here.has(m)) || !near.some((n) => months.reduce((t, m) => t + (m < over ? n.get(m) || 0 : 0), 0) >= SEVERAL)) continue;
-    return Math.max(0, ...[...here].filter((m) => m < from).map((m) => m + 1));
+    return { from, upTo: Math.max(0, ...[...here].filter((m) => m < from).map((m) => m + 1)) };
   }
-  return over;
+  return null;
+}
+/** How many months, counted from January, this season can be compared on: over when the file was saved, and in it. */
+export function finished(state, year, div) {
+  if (!div) return least(state, year, (d) => finished(state, year, d));
+  return gap(state, year, div)?.upTo ?? closed(state, year, div);
 }
 
 const answers = new WeakMap(); // a state never changes once made, and every number on a screen asks the same few questions
-const once = (what, of) => (state, year) => {
-  const had = answers.get(state) ?? answers.set(state, new Map()).get(state), key = `${what} ${year}`;
-  if (!had.has(key)) had.set(key, of(state, year));
+export const once = (what, of) => (state, ...ask) => {
+  const had = answers.get(state) ?? answers.set(state, new Map()).get(state), key = `${what} ${ask.join()}`;
+  if (!had.has(key)) had.set(key, of(state, ...ask));
   return had.get(key);
 };
 /**
@@ -70,7 +75,7 @@ export const fair = once('fair', (state, year) => {
   };
 });
 
-export function season(state, year) {
+export const season = once('season', (state, year) => {
   const list = inYear(state, year).filter(worked), f = fair(state, year), early = (l) => l.filter(f.inside), last = f.most ? early(inYear(state, year - 1).filter(worked)) : [];
   const at = (e) => { const l = levelOf(state, keyOf(state, e)); return l ? l.level : null; };
   const sort = (l) => { const by = new Map(); for (const e of l) { const x = at(e); if (by.has(x)) by.get(x).push(e); else by.set(x, [e]); } return by; };
@@ -80,19 +85,19 @@ export function season(state, year) {
   return {
     ...totals(list),
     months: Array.from({ length: 12 }, (_, m) => sales(list.filter((e) => e.month === m))),
-    byLevel: [...state.levels.map((l) => line(l.id, l.name)), ...[line(null, 'Not sorted yet'), ...GROUPS.map((g) => line(g, LABEL[g]))].filter((l) => l.count)],
+    byLevel: [...state.levels.map((l) => line(l.id, l.name)), ...[line(null, 'Not sorted yet'), ...GROUPS.map((g) => line(g, LABEL[g]))].filter((l) => l.count || l.before)],
     against: f.most ? { year: year - 1, upTo: f.most, now: totals(early(list)), before: totals(last) } : null,
   };
-}
+});
 
 /** The year is over, but its file was saved before December was. */
-export const overdue = (state, year, today) => year < Number(today.slice(0, 4)) && finished(state, year) < 12;
+export const overdue = (state, year, today) => year < Number(today.slice(0, 4)) && closed(state, year) < 12;
 
 /** Service events, realtors and malls by total: their names change every time. now and before are finished months only. */
-export function groups(state, year) {
+export const groups = once('groups', (state, year) => {
   const f = fair(state, year), of = (y, g) => inYear(state, y).filter((e) => worked(e) && kindOf(state, keyOf(state, e)) === g), early = (l) => sales(l.filter(f.inside));
   return GROUPS.map((g) => { const here = of(year, g), last = f.most ? of(year - 1, g) : []; return { id: g, label: LABEL[g], count: here.length, sales: sales(here), now: f.most ? early(here) : null, before: f.most ? early(last) : null }; }).filter((l) => l.count || l.before);
-}
+});
 
 /**
  * Every show worked this season or last, side by side. before and now are the whole of each season so far. change, pct and
@@ -135,7 +140,7 @@ export const byEvent = once('byEvent', (state, year) => {
 });
 
 /** sales is the whole campaign so far; now and before are its finished months only. */
-export function campaigns(state, year) {
+export const campaigns = once('campaigns', (state, year) => {
   const list = inYear(state, year).filter(worked), last = inYear(state, year - 1).filter(worked), f = fair(state, year), upTo = f.most, title = titles(state), early = (l) => l.filter(f.inside);
   const between = (l, a, b) => sales(l.filter((e) => e.month >= a && e.month < b));
   return {
@@ -148,7 +153,7 @@ export function campaigns(state, year) {
       return { month: m, now: sales(here), same: m < upTo ? between(early(list), m, m + 1) : null, before: m < upTo ? between(early(last), m, m + 1) : null, biggest: top ? title(top) : null };
     }),
   };
-}
+});
 
 /** Shows where what the reps keep didn't cover the booth. Only shows with a cost typed in are judged. */
 export function lost(state, year) {

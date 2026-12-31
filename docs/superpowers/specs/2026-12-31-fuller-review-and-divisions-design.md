@@ -36,12 +36,13 @@ The export has no division in it, so the page can't know it without being told o
 
 ## Divisions
 **Adding a file**
-- Event numbers already saved in one division: the file goes there, no question. That covers every repeat upload.
+- Event numbers already saved in one division, enough of them to be that division's own file: it goes there, no question. That covers
+  every repeat upload. One or two shared events decide nothing.
 - No match, one division so far, and at least 3 in 10 of the file's shows are ones it already has: goes there, no question. This is a
   one-division coordinator adding another year.
 - Otherwise ask "Which division is this file?": the divisions, best match first, and "A new division". Closing the question leaves
   the file out. The first time there is a second division, ask for a name for both.
-- Matches spread over several divisions, none with 8 in 10 of them: refuse. "This file has events from North and Lakes. Pick one
+- Two or more divisions each own a real part of the file (3 events or more, and 2 in 10 of the file, outside the biggest): refuse. "This file has events from North and Lakes. Pick one
   division in VectorConnect, then export it again."
 - A file only ever touches its own division: called-off bookings, "not in this file any more", the older-file warning, how far the
   year goes, and undo.
@@ -72,8 +73,11 @@ The export has no division in it, so the page can't know it without being told o
 | Running, too early or no full earlier season | The same, or sales so far | None |
 | December 15 to 31, December not finished in the file | "2026 is up", Jan to Nov | None |
 | The file covers the whole year | "2026 finished up 7.8% on 2025" | None. In its place: "2026 is finished", the number to beat in 2027, best month, campaign and show |
-| The year is over but the file stops early | "2026 is up", through its last finished month | None. "Your 2026 file stops in November. Add a fresh one to finish it." |
+| The year is over but the file was saved before it was | "2026 is up", through its last finished month | None. "Your 2026 file was saved Dec 30, before the year was over. Add a fresh one to finish it." |
 
+- Only the day a file was saved says whether its year is over. A campaign with nothing in it, where the season before or after has several
+  events, limits what is compared and gets its own line ("Your 2026 file has nothing from Jan to Apr"). It never makes a year unfinished.
+- Once a year is over, no screen says "so far", "not yet" or "in progress" about it.
 - The guess: finished months' sales, divided by the share of the year those months were in each of the last one or two full seasons. The
   average is the guess, the two ends are the range (no range with one season). Never less than what is already sold. For "All", the
   divisions' guesses added up, and only if every division has one or is finished.

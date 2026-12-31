@@ -253,7 +253,7 @@ button.dv { cursor: pointer; } button.dv:hover strong:first-child { text-decorat
 .cap3 { display: flex; gap: 16px; margin-top: 6px; } .cap3 span { flex: 1 1 0; text-align: center; font-size: 15px; color: var(--muted); }
 .than-line { margin-top: 10px; }
 .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } .trio > div { padding: 12px 14px; border-radius: 12px; background: var(--page); }
-.trio strong { display: block; font-size: 22px; letter-spacing: -0.01em; }
+.trio.two-of { grid-template-columns: repeat(2, minmax(0, 1fr)); } .trio strong { display: block; font-size: 22px; letter-spacing: -0.01em; }
 .yr { display: grid; grid-template-columns: 44px minmax(0, 1fr) 84px; gap: 10px; align-items: center; margin-top: 9px; font-size: 15px; }
 .story .rate { margin: 0; } .story .cost { width: 110px; } .story .pair.rate + p { border: 0; padding-top: 0; }
 

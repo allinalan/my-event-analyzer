@@ -18,11 +18,16 @@ const without = (obj, ...keys) => Object.fromEntries(Object.entries(obj).filter(
 // ---- files ----
 
 const NUMBERED = /^[A-Z]{0,2}\d+(#\d+)?$/;
-const insideOf = (state, file, div) => Object.values(state.events).filter((e) => divOf(e) === div && e.end >= file.from && e.end <= file.to);
+/** What a division already has for the dates a file is about. One long event reaching into another year doesn't make the file about that year. */
+function insideOf(state, file, div) {
+  const about = new Set(file.years.filter((y) => file.events.filter((e) => e.year === y).length * 5 >= file.events.length));
+  return Object.values(state.events).filter((e) => divOf(e) === div && about.has(e.year) && e.end >= file.from && e.end <= file.to);
+}
 
 /**
  * Which division a file is, since it doesn't say: { div } when its event numbers or its shows give it away, { mixed: [ids] } when it
- * holds several, or { ask: [ids] }, the likeliest first.
+ * holds several, or { ask: [ids] }, the likeliest first. An event or two shared with another division decides nothing.
+ * more: { div, known, extra } when it has a division's events and more others for the same dates, which is what "all divisions" looks like.
  */
 export function whichDivision(state, file) {
   const all = Object.values(state.events), ids = state.divisions.map((d) => d.id);
@@ -30,21 +35,29 @@ export function whichDivision(state, file) {
   const hits = new Map(ids.map((id) => [id, 0])); let total = 0;
   for (const e of file.events) { const there = NUMBERED.test(e.id) && state.events[e.id]; if (there) { total++; hits.set(divOf(there), hits.get(divOf(there)) + 1); } }
   const [top, most] = [...hits].sort((a, b) => b[1] - a[1])[0];
-  if (total && most < total * 0.8) return { mixed: ids.filter((id) => hits.get(id)) };
-  if (total && most * 2 >= insideOf(state, file, top).length) return { div: top };
+  if (total - most >= 3 && (total - most) * 5 >= file.events.length) return { mixed: ids.filter((id) => hits.get(id)) };
+  let more = null;
+  if (most) {
+    // events this division's own file, saved after they ended, would have had
+    const held = insideOf(state, file, top).length, extra = file.events.filter((e) => !state.events[e.id] && e.end <= (state.seasons[mark(top) + e.year]?.asOf ?? '')).length;
+    if (most * 2 >= held && extra <= most && (most >= 3 || most === held || most * 2 >= file.events.length)) return { div: top };
+    if (most >= 3 && extra > most) more = { div: top, known: most, extra: file.events.length - most };
+  }
   const names = new Set(file.events.map((e) => showOf({ name: e.name }))), known = new Map(ids.map((id) => [id, new Set()]));
   for (const e of all) { const k = showOf({ name: e.name }); if (names.has(k)) known.get(divOf(e)).add(k); }
   const share = (id) => known.get(id).size / names.size;
   // one division adding another year: nothing of it is there yet, and its shows look familiar
-  if (ids.length === 1 && !insideOf(state, file, ids[0]).length && share(ids[0]) >= 0.3) return { div: ids[0] };
-  return { ask: [...ids].sort((a, b) => hits.get(b) - hits.get(a) || share(b) - share(a)) };
+  if (ids.length === 1 && !most && !insideOf(state, file, ids[0]).length && share(ids[0]) >= 0.3) return { div: ids[0] };
+  return { ask: [...ids].sort((a, b) => hits.get(b) - hits.get(a) || share(b) - share(a)), ...(more && { more }) };
 }
 
-/** Adds a division's file and brings what it holds up to date. Says what it would do, so the page can ask before keeping it. */
-export function addFile(state, file, div = FIRST) {
+/** Adds a division's file and brings what it holds up to date. Says what it would do, so the page can ask before keeping it. made: the division was made for this file. */
+export function addFile(state, file, div = FIRST, made = false) {
   // an event number is one event wherever it turns up; without a number it is only known inside its division
   file = { ...file, events: file.events.map((e) => {
     const id = NUMBERED.test(e.id) ? e.id : mark(div) + e.id, at = state.events[id] ? divOf(state.events[id]) : div;
+    // another division's own file is newer than this one: its numbers stay
+    if (at !== div && file.exported < (state.seasons[mark(at) + e.year]?.asOf ?? '')) return state.events[id];
     return at === FIRST ? (id === e.id ? e : { ...e, id }) : { ...e, id, div: at };
   }) };
   const elsewhere = file.events.filter((e) => divOf(e) !== div).map((e) => e.id), here = { ...file, events: file.events.filter((e) => divOf(e) === div) };
@@ -66,9 +79,9 @@ export function addFile(state, file, div = FIRST) {
     seasons[key(y)] = { asOf: !was || goesOn ? file.exported : was };
   }
   const division = inside.length >= 10 && (inside.length - gone.length) * 2 < inside.length;
-  const older = known.some((e) => divOf(e) === div && file.exported < (state.seasons[key(e.year)]?.asOf ?? ''));
+  const older = known.some((e) => file.exported < (state.seasons[key(e.year)]?.asOf ?? ''));
   return {
-    state: { ...state, events, seasons, undo: { years: file.years, div, before, seasons: state.seasons } },
+    state: { ...state, events, seasons, undo: { years: file.years, div, before, seasons: state.seasons, ...(made && { made }) } },
     summary: { years: file.years, added: file.events.length - known.length, updated: known.length, missing: gone.filter(worked).map((e) => e.id), elsewhere, doubt: division ? 'division' : older ? 'older' : null },
   };
 }
@@ -85,9 +98,8 @@ export function undoLast(state) {
   if (!state.undo) return state;
   const { before, seasons } = state.undo, back = Object.entries(before).filter(([, e]) => e);
   const next = { ...state, events: { ...without(state.events, ...Object.keys(before)), ...Object.fromEntries(back) }, seasons, undo: null };
-  // a division made for that file has nothing left in it
-  const empty = next.divisions.filter((d) => d.id !== FIRST && !Object.values(next.events).some((e) => divOf(e) === d.id) && !Object.keys(seasons).some((k) => divOfKey(k) === d.id));
-  return empty.reduce((s, d) => removeDivision(s, d.id), next);
+  // a division made for that file goes with it; one that was only empty keeps its name and levels
+  return state.undo.made ? removeDivision(next, state.undo.div) : next;
 }
 
 /** Takes one division's year out. */

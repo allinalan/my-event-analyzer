@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyState, addFile, addDivision, setShow, setCost } from '../src/state.js';
 import { season, byEvent, campaigns } from '../src/numbers.js';
-import { phase, guess, stops, whatChanged, lookAt, boothSplit, topShows, best, story, within, campaignSeasons, savedOn, eachDivision } from '../src/review.js';
+import { phase, guess, stops, ended, gaps, whatChanged, lookAt, boothSplit, topShows, best, story, within, campaignSeasons, savedOn, eachDivision } from '../src/review.js';
 import { ev, file } from './made-up.js';
 
 const two = (n) => String(n).padStart(2, '0'), near = (a, b, by = 0.01) => assert.ok(Math.abs(a - b) < by, `${a} is not ${b}`);
@@ -18,6 +18,15 @@ test('running, late, done and stale, each on its dates', () => {
     ['running', 'running', 'late', 'late', 'done', 'done', 'stale', 'stale']);
 });
 
+test('a year whose file was saved after it is over stays over, whatever is missing from it or comes after it', () => {
+  const late = [year(2026).filter((e) => e.month > 3), '2027-01-05'], s = all(late); assert.equal(phase(s, 2026, '2027-04-02'), 'done'); const t = add(s, year(2027, { upTo: 4 }), '2027-05-02'); assert.equal(phase(t, 2026, '2027-05-02'), 'done'); assert.deepEqual([stops(t, 2026), gaps(t, 2026)], [[], [{ id: 'd1', year: 2026, from: 0 }]]);
+  const noFall = all(full(2025), [year(2026, { upTo: 8 }), '2027-01-15']); assert.equal(phase(noFall, 2026, '2027-02-01'), 'done'); assert.deepEqual(gaps(noFall, 2026), [{ id: 'd1', year: 2026, from: 8 }]); assert.equal(season(noFall, 2026).against.upTo, 8, 'the fall it may not hold is not called zero'); assert.equal(story(noFall, 'lake fair', 2026).years.at(-1).over, true);
+  assert.deepEqual([ended(all([year(2026), '2026-12-30']), 2026, '2027-03-10'), ended(all([year(2026), '2026-12-30']), 2026, '2026-12-31')], [true, false]);
+});
+test('nothing sold: no guess, no share, and nothing that is not a number', () => {
+  const s = all(full(2025), [[ev('1', 'Order Fair', '2026-02-02', 0, 1)], '2026-07-02']); assert.equal(guess(s, 2026, '2026-07-02'), null); assert.equal(story(s, 'order fair', 2026).share, null);
+});
+
 test('a guess: what is sold so far, over the share of the year those months were', () => {
   const s = all(full(2024, { w: [10, 6, 9, 5, 4, 7, 3, 2, 9, 8, 7, 2] }), full(2025), [year(2026, { k: 1.1, upTo: 6 }), '2026-07-02']), g = guess(s, 2026, '2026-07-02'), sold = 42900;
   near(g.sold, sold); const ends = [sold / (41 / 72), sold / (39 / 72)]; near(g.low, ends[0]); near(g.high, ends[1]); near(g.mid, (ends[0] + ends[1]) / 2); assert.deepEqual([g.seasons, g.upTo], [[2024, 2025], 6]);
@@ -26,7 +35,7 @@ test('a guess: what is sold so far, over the share of the year those months were
 test('no guess: too early, no full season before, late December, a finished year, or a file that stopped', () => {
   const g = (upTo, saved, today, before = full(2025)) => guess(all(before, [year(2026, { upTo }), saved]), 2026, today);
   assert.equal(g(2, '2026-03-02', '2026-03-02'), null); assert.ok(g(3, '2026-04-02', '2026-04-02')); assert.equal(g(6, '2026-07-02', '2026-07-02', [year(2025, { upTo: 9 }), '2025-10-02']), null);
-  assert.equal(g(12, '2026-12-20', '2026-12-20'), null); assert.equal(g(12, '2027-01-02', '2027-01-02'), null); assert.equal(g(11, '2026-12-02', '2027-01-05'), null); assert.equal(guess(all([year(2026, { upTo: 6 }), '2026-07-02']), 2026, '2026-07-02'), null);
+  assert.equal(g(12, '2026-12-20', '2026-12-20'), null); assert.equal(g(3, '2026-04-02', '2026-04-02', full(2025, { w: [1, 1, 1, 9, 9, 9, 9, 9, 9, 9, 9, 9] })), null, 'under a tenth of a usual year is too little to go on'); assert.equal(g(12, '2027-01-02', '2027-01-02'), null); assert.equal(g(11, '2026-12-02', '2027-01-05'), null); assert.equal(guess(all([year(2026, { upTo: 6 }), '2026-07-02']), 2026, '2026-07-02'), null);
 });
 test('a guess is never less than what is already sold', () => {
   const g = guess(all(full(2025), [[...year(2026, { upTo: 6, k: 0.1 }), ev('77777777', 'Huge Expo', '2026-07-01', 500000)], '2026-07-10']), 2026, '2026-07-10'); assert.equal(g.mid, 503900); assert.equal(g.low, 503900);
@@ -36,7 +45,7 @@ test('all divisions: their guesses added up, a finished one as it is, and none w
   const g = (x) => guess(x, 2026, '2026-07-02'); near(g(add(s, year(2026, { d: '9', k: 2, upTo: 6 }), '2026-07-02', 'd2')).mid, 3 * TOTAL); near(g(add(s, year(2026, { d: '9', k: 2, upTo: 4 }), '2026-05-02', 'd2')).mid, 3 * TOTAL); assert.equal(g(add(s, year(2026, { d: '9', upTo: 2 }), '2026-03-02', 'd2')), null);
 });
 test('which file stopped, and where', () => {
-  let s = addDivision(all([year(2026), '2027-01-02']), 'B'); s = add(s, year(2026, { d: '9', upTo: 11 }), '2026-12-02', 'd2'); assert.deepEqual(stops(s, 2026), [{ id: 'd2', upTo: 11 }]); assert.deepEqual(savedOn(s, 2026), ['2026-12-02', '2027-01-02']);
+  let s = addDivision(all([year(2026), '2027-01-02']), 'B'); s = add(s, year(2026, { d: '9', upTo: 11 }), '2026-12-02', 'd2'); assert.deepEqual(stops(s, 2026), [{ id: 'd2', saved: '2026-12-02' }]); assert.deepEqual(savedOn(s, 2026), ['2026-12-02', '2027-01-02']);
 });
 
 /** Three seasons with every kind of change. */
@@ -81,9 +90,13 @@ test('inside a month or a campaign: its shows, its levels, and the same total as
   assert.deepEqual(w.shows.map((r) => [r.key, r.sales, r.now, r.before]), [['slow fair', 5000, 5000, 7000], ['early bird', 1000, 1000, 0], ['old friend fair', 700, 700, 0]]); near(w.byLevel.reduce((t, l) => t + l.sales, 0), c.campaigns[0].sales);
   for (let m = 0; m < 12; m++) { const x = within(s, 2026, m, m + 1); near(x.shows.reduce((t, r) => t + r.sales, 0) + x.groups.reduce((t, g) => t + g.sales, 0), c.months[m].now); }
 });
+test('inside a campaign that is still running: the months to come of last year are not set against it', () => {
+  const s = all(full(2025), [year(2026, { upTo: 10 }), '2026-11-02']), w = within(s, 2026, 8, 12); assert.deepEqual(w.shows.map((r) => [r.now, r.before]), [[9000, 9000], [8000, 8000]]); near(w.byLevel.reduce((t, l) => t + l.before, 0), 17000);
+  let two = addDivision(s, 'B'); two = add(two, year(2026, { d: '9', upTo: 10, k: 2 }), '2026-11-02', 'd2'); assert.deepEqual(within(two, 2026, 8, 12).shows.map((r) => [r.div, r.can]), [['d2', false], ['d2', false], ['d1', true], ['d1', true]]);
+});
 test('campaign bars set the same months of each season side by side', () => {
   const s = all(full(2024), full(2025), [year(2026, { k: 1.1, upTo: 11 }), '2026-12-02']), b = campaignSeasons(s, 2026); assert.deepEqual(b.map((c) => c.map((x) => [x.year, Math.round(x.sales)])), [[[2024, 28000], [2025, 28000], [2026, 30800]], [[2024, 16000], [2025, 16000], [2026, 17600]], [[2024, 24000], [2025, 24000], [2026, 26400]]]);
-  assert.deepEqual(campaignSeasons(all(full(2026)), 2026).map((c) => c.length), [1, 1, 1]);
+  assert.deepEqual(campaignSeasons(all(full(2026)), 2026).map((c) => c.length), [1, 1, 1]); assert.deepEqual(campaignSeasons(all([year(2024, { upTo: 6 }), '2024-07-01'], full(2025), full(2026)), 2026).map((c) => c.map((x) => x.year)), [[2024, 2025, 2026], [2025, 2026], [2025, 2026]]);
 });
 test('each division on its own line, biggest first, and together the season', () => {
   let s = addDivision(all(full(2025), full(2026)), 'B'); s = add(s, year(2026, { d: '9', k: 2 }), '2027-01-20', 'd2'); const d = eachDivision(s, 2026); assert.deepEqual(d.map((x) => [x.id, x.sales, x.against?.before.sales ?? null]), [['d2', 144000, null], ['d1', 72000, 72000]]); near(d.reduce((t, x) => t + x.sales, 0), season(s, 2026).sales);
