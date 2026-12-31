@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { finished, season, movers, byEvent, campaigns, lost, groups, overdue } from '../src/numbers.js';
+import { finished, season, byEvent, campaigns, lost, groups, overdue } from '../src/numbers.js';
 import { emptyState, addFile, setShow, setCost, joinShows } from '../src/state.js';
 import { ev, file } from './made-up.js';
 
@@ -44,7 +44,7 @@ test('only finished months are compared; the season total still has every month'
 });
 
 test('nothing to compare: a January file, or the first season', () => {
-  assert.equal(season(two('2026-01-15'), 2026).against, null); assert.equal(season(two(), 2024).against, null); assert.deepEqual(movers(two(), 2024), { up: [], down: [] });
+  assert.equal(season(two('2026-01-15'), 2026).against, null); assert.equal(season(two(), 2024).against, null);
 });
 
 test("last year's file was cut off early: only months both files finished are compared", () => {
@@ -73,10 +73,6 @@ test('a show that moved from November to March is set against its whole last yea
 test('percent against nothing is null, never Infinity', () => assert.deepEqual([row(two(), 'brand new expo').pct, row(two(), 'brand new expo').change], [null, 6000]));
 test('in a first season nothing is called new', () => assert.deepEqual(byEvent(two(), 2024).map((r) => [r.status, r.change]), [[null, null]]));
 test('joined shows are one row', () => assert.deepEqual([row(joinShows(two(), 'closed expo', 'brand new expo'), 'brand new expo')].map((r) => [r.before, r.now, r.status]), [[4000, 6000, 'grew']]));
-
-test('movers: three each way, biggest first, never a service event or a show still to come', () => {
-  const m = movers(two(), 2026); assert.deepEqual(m.up.map((r) => r.key), ['brand new expo', 'elm grove fair', 'old friend fair']); assert.deepEqual(m.down.map((r) => r.key), ['closed expo', 'mill street market']);
-});
 
 test('campaigns are Jan to Apr, May to Aug, Sep to Dec and add up to the season', () => {
   const s = two(), { campaigns: c, months } = campaigns(s, 2026); near(c.reduce((a, x) => a + x.sales, 0), season(s, 2026).sales);
@@ -116,7 +112,6 @@ test('a flat market with a date every month is flat, whatever day the file was e
 });
 test('several dates and no finished month yet: too early to say', () => {
   const r = row(market('2026-01-28', 1), 'sunday swap meet'); assert.deepEqual([r.status, r.change, r.pct, r.now, r.before], ['early', null, null, 1000, 12000]);
-  assert.deepEqual(movers(market('2026-01-28', 1), 2026), { up: [], down: [] });
 });
 test('both columns are the whole of each season, and the change says which months it is about', () => {
   const r = row(market('2026-12-30', 12, YEAR.map((x) => x * 1.1)), 'sunday swap meet'); near(r.now, 13200); assert.equal(r.before, 12000); near(r.pct, 10); near(r.change, 1100);
@@ -136,7 +131,7 @@ test('a market that stopped is only judged on the months that are over', () => {
 test("last year's file stops in June: a show from July on is not called new", () => {
   const last = addFile(emptyState(), file([ev('1', 'A Fair', '2025-03-01', 100), ev('2', 'B Fair', '2025-05-01', 100)], '2025-06-15')).state;
   const s = addFile(last, file([ev('3', 'A Fair', '2026-03-01', 200), ev('4', 'Autumn Fair', '2026-10-01', 900), ev('5', 'Early Fair', '2026-02-01', 50)], '2026-12-31')).state;
-  assert.deepEqual(['a fair', 'autumn fair', 'early fair'].map((k) => [row(s, k).status, row(s, k).change]), [['grew', 100], ['early', null], ['new', 50]]); assert.deepEqual(movers(s, 2026).up.map((r) => r.key), ['a fair', 'early fair']);
+  assert.deepEqual(['a fair', 'autumn fair', 'early fair'].map((k) => [row(s, k).status, row(s, k).change]), [['grew', 100], ['early', null], ['new', 50]]);
 });
 
 // ---- a file that holds only part of a year ----

@@ -1,5 +1,5 @@
 // A season in numbers, and next to the one before it. Only months that are over in both are compared.
-import { GROUPS, costOf, keyOf, kindOf, levelOf, titles, worked } from './shows.js';
+import { GROUPS, costOf, divOf, divOfKey, keyOf, kindOf, levelOf, mark, titles, worked } from './shows.js';
 
 const SEVERAL = 3;
 const LABEL = { service: 'Service events', realtor: 'Realtor', mall: 'Malls', other: 'Other' };
@@ -10,9 +10,18 @@ function totals(list) {
   return { sales: s, orders, average: orders > 0 ? s / orders : null, worked: list.length };
 }
 
+const asOfIn = (state, year, div) => state.seasons[mark(div) + year]?.asOf;
+/** The divisions with a file for a year. */
+export const divsIn = (state, year) => Object.keys(state.seasons).filter((k) => k === `${year}` || k.endsWith(`:${year}`)).map(divOfKey);
+/** The years here, in any division. */
+export const seasonYears = (state) => [...new Set(Object.keys(state.seasons).map((k) => Number(k.split(':').at(-1))))];
+/** For every division with that year, the one that is least far. */
+const least = (state, year, of) => { const all = divsIn(state, year).map(of); return all.length ? Math.min(...all) : 0; };
+
 /** How many of a season's months were over the day its file was exported, 0 to 12. */
-export function closed(state, year) {
-  const asOf = state.seasons[year]?.asOf;
+export function closed(state, year, div) {
+  if (!div) return least(state, year, (d) => closed(state, year, d));
+  const asOf = asOfIn(state, year, div);
   if (!asOf || asOf < `${year}`) return 0;
   const [y, m, d] = asOf.split('-').map(Number);
   if (y > year) return 12;
@@ -22,10 +31,12 @@ export function closed(state, year) {
  * How many months, counted from January, this season really holds: over when the file was saved, and in it. A campaign with
  * nothing at all, where the season before or after has several, was never in the file, so it isn't "nothing sold".
  */
-export function finished(state, year) {
-  const over = closed(state, year), here = new Set(), near = [new Map(), new Map()];
+export function finished(state, year, div) {
+  if (!div) return least(state, year, (d) => finished(state, year, d));
+  const over = closed(state, year, div), here = new Set(), near = [new Map(), new Map()];
   if (!over) return 0;
   for (const e of Object.values(state.events)) {
+    if (divOf(e) !== div) continue;
     // a booking counts here: it shows the file went that far
     if (e.year === year) here.add(e.month);
     else if (worked(e) && Math.abs(e.year - year) === 1) { const n = near[e.year < year ? 0 : 1]; n.set(e.month, (n.get(e.month) || 0) + 1); }
@@ -37,19 +48,39 @@ export function finished(state, year) {
   }
   return over;
 }
-/** Months that are over in both this season and the one before; 0 when there is nothing to compare. */
-const both = (state, year) => (state.seasons[year - 1] ? Math.min(finished(state, year), finished(state, year - 1)) : 0);
+
+const kept = new WeakMap(); // the same question comes up for every number on a screen
+/**
+ * What can fairly be set against the year before: only divisions with both years, each through the months that are over in both.
+ * upTo: those months, by division. most: the furthest one, 0 when there is nothing to compare. inside(event): does it count?
+ * left: divisions left out and the year they have no file for. short: compared, but not as far as the others.
+ */
+export function fair(state, year) {
+  if (!kept.has(state)) kept.set(state, new Map());
+  if (kept.get(state).has(year)) return kept.get(state).get(year);
+  const now = divsIn(state, year), before = divsIn(state, year - 1), same = now.filter((d) => before.includes(d));
+  const upTo = new Map(same.map((d) => [d, Math.min(finished(state, year, d), finished(state, year - 1, d))])), most = Math.max(0, ...upTo.values());
+  const f = {
+    upTo, most, inside: (e) => e.month < (upTo.get(divOf(e)) ?? 0),
+    left: !same.length ? [] : [...now.filter((d) => !before.includes(d)).map((id) => ({ id, year: year - 1 })), ...before.filter((d) => !now.includes(d)).map((id) => ({ id, year }))],
+    short: [...upTo].filter(([, n]) => n < most).map(([id, n]) => ({ id, upTo: n })),
+  };
+  kept.get(state).set(year, f);
+  return f;
+}
 
 export function season(state, year) {
-  const list = inYear(state, year).filter(worked), upTo = both(state, year), early = (l) => l.filter((e) => e.month < upTo);
+  const list = inYear(state, year).filter(worked), f = fair(state, year), early = (l) => l.filter(f.inside), last = f.most ? early(inYear(state, year - 1).filter(worked)) : [];
   const at = (e) => { const l = levelOf(state, keyOf(state, e)); return l ? l.level : null; };
-  const placed = new Map(); for (const e of list) { const l = at(e); placed.set(l, [...(placed.get(l) || []), e]); }
-  const line = (id, label) => ({ id, label, count: placed.get(id)?.length ?? 0, sales: sales(placed.get(id) || []) });
+  const sort = (l) => { const by = new Map(); for (const e of l) { const x = at(e); if (by.has(x)) by.get(x).push(e); else by.set(x, [e]); } return by; };
+  const placed = sort(list), was = sort(last);
+  // now and before: the part that can be compared, null when there is none
+  const line = (id, label) => { const here = placed.get(id) || []; return { id, label, count: here.length, sales: sales(here), now: f.most ? sales(early(here)) : null, before: f.most ? sales(was.get(id) || []) : null }; };
   return {
     ...totals(list),
     months: Array.from({ length: 12 }, (_, m) => sales(list.filter((e) => e.month === m))),
     byLevel: [...state.levels.map((l) => line(l.id, l.name)), ...[line(null, 'Not sorted yet'), ...GROUPS.map((g) => line(g, LABEL[g]))].filter((l) => l.count)],
-    against: upTo ? { year: year - 1, upTo, now: totals(early(list)), before: totals(early(inYear(state, year - 1).filter(worked))) } : null,
+    against: f.most ? { year: year - 1, upTo: f.most, now: totals(early(list)), before: totals(last) } : null,
   };
 }
 
@@ -58,8 +89,8 @@ export const overdue = (state, year, today) => year < Number(today.slice(0, 4)) 
 
 /** Service events, realtors and malls by total: their names change every time. now and before are finished months only. */
 export function groups(state, year) {
-  const upTo = both(state, year), of = (y, g) => inYear(state, y).filter((e) => worked(e) && kindOf(state, keyOf(state, e)) === g), early = (l) => sales(l.filter((e) => e.month < upTo));
-  return GROUPS.map((g) => { const here = of(year, g), last = upTo ? of(year - 1, g) : []; return { id: g, label: LABEL[g], count: here.length, sales: sales(here), now: upTo ? early(here) : null, before: upTo ? early(last) : null }; }).filter((l) => l.count || l.before);
+  const f = fair(state, year), of = (y, g) => inYear(state, y).filter((e) => worked(e) && kindOf(state, keyOf(state, e)) === g), early = (l) => sales(l.filter(f.inside));
+  return GROUPS.map((g) => { const here = of(year, g), last = f.most ? of(year - 1, g) : []; return { id: g, label: LABEL[g], count: here.length, sales: sales(here), now: f.most ? early(here) : null, before: f.most ? early(last) : null }; }).filter((l) => l.count || l.before);
 }
 
 /**
@@ -68,15 +99,20 @@ export function groups(state, year) {
  */
 export function byEvent(state, year) {
   const rows = new Map(), row = (e) => { const key = keyOf(state, e); if (!rows.has(key)) rows.set(key, { now: [], before: [], older: false, booked: false }); return rows.get(key); };
-  const title = titles(state), asOf = state.seasons[year]?.asOf ?? '', here = finished(state, year), last = finished(state, year - 1), upTo = both(state, year), comparable = !!state.seasons[year - 1];
+  const title = titles(state), about = new Map();
+  /** How far a show's own division goes, this year and last. */
+  const file = (div) => {
+    if (!about.has(div)) { const here = finished(state, year, div), last = finished(state, year - 1, div), comparable = !!asOfIn(state, year - 1, div); about.set(div, { asOf: asOfIn(state, year, div) ?? '', here, last, upTo: comparable ? Math.min(here, last) : 0, comparable }); }
+    return about.get(div);
+  };
   for (const e of Object.values(state.events)) {
     if (e.year === year && worked(e)) row(e).now.push(e);
-    else if (e.year === year && e.end > asOf) row(e).booked = true;
+    else if (e.year === year && e.end > file(divOf(e)).asOf) row(e).booked = true;
     else if (e.year === year - 1 && worked(e)) row(e).before.push(e);
     else if (e.year < year - 1 && worked(e)) row(e).older = true;
   }
   return [...rows].filter(([key, r]) => (r.now.length || r.before.length) && kindOf(state, key) === 'show').map(([key, r]) => {
-    const now = sales(r.now), before = sales(r.before), until = (l, m) => l.filter((e) => e.month < m);
+    const { here, last, upTo, comparable } = file(divOfKey(key)), now = sales(r.now), before = sales(r.before), until = (l, m) => l.filter((e) => e.month < m);
     let status = null, set = null; // set: the two numbers the change is about, and the months they cover
     const all = { upTo: 12, now, before }, part = (m) => ({ upTo: m, now: sales(until(r.now, m)), before: sales(until(r.before, m)) });
     if (comparable && r.now.length && !r.before.length) {
@@ -92,30 +128,23 @@ export function byEvent(state, year) {
       if (r.booked || !over) status = 'later'; else { status = 'gone'; set = over === r.before.length ? all : part(here); }
     }
     const list = r.now.length ? r.now : r.before, latest = list.reduce((a, b) => (b.start > a.start ? b : a));
-    return { key, name: title(latest), level: levelOf(state, key)?.level ?? null, month: list.reduce((a, b) => (b.start < a.start ? b : a)).month, dates: r.now.length, before, now, status,
+    return { key, div: divOfKey(key), name: title(latest), level: levelOf(state, key)?.level ?? null, month: list.reduce((a, b) => (b.start < a.start ? b : a)).month, dates: r.now.length, before, now, status,
       change: set && set.now - set.before, pct: set && set.before > 0 ? (set.now / set.before - 1) * 100 : null, than: set && set !== all ? set : null };
   }).sort((a, b) => b.now - a.now || b.before - a.before || (a.key < b.key ? -1 : 1));
 }
 
-/** The three shows that added the most and the three that took away the most. */
-export function movers(state, year) {
-  if (!both(state, year)) return { up: [], down: [] };
-  const moved = byEvent(state, year).filter((r) => r.change);
-  return { up: moved.filter((r) => r.change > 0).sort((a, b) => b.change - a.change).slice(0, 3), down: moved.filter((r) => r.change < 0).sort((a, b) => a.change - b.change).slice(0, 3) };
-}
-
 /** sales is the whole campaign so far; now and before are its finished months only. */
 export function campaigns(state, year) {
-  const list = inYear(state, year).filter(worked), last = inYear(state, year - 1).filter(worked), upTo = both(state, year), title = titles(state);
+  const list = inYear(state, year).filter(worked), last = inYear(state, year - 1).filter(worked), f = fair(state, year), upTo = f.most, title = titles(state), early = (l) => l.filter(f.inside);
   const between = (l, a, b) => sales(l.filter((e) => e.month >= a && e.month < b));
   return {
     campaigns: [['Campaign I', 'Jan to Apr', 0], ['Campaign II', 'May to Aug', 4], ['Campaign III', 'Sep to Dec', 8]].map(([name, span, a]) => {
       const to = Math.min(a + 4, upTo), has = to > a;
-      return { name, span, sales: between(list, a, a + 4), now: has ? between(list, a, to) : null, before: has ? between(last, a, to) : null, upTo: has ? to : null };
+      return { name, span, sales: between(list, a, a + 4), now: has ? between(early(list), a, to) : null, before: has ? between(early(last), a, to) : null, upTo: has ? to : null };
     }),
     months: Array.from({ length: 12 }, (_, m) => {
       const here = list.filter((e) => e.month === m), top = here.filter((e) => kindOf(state, keyOf(state, e)) === 'show').sort((a, b) => b.sales.total - a.sales.total)[0];
-      return { month: m, now: sales(here), before: m < upTo ? between(last, m, m + 1) : null, biggest: top ? title(top) : null };
+      return { month: m, now: sales(here), same: m < upTo ? between(early(list), m, m + 1) : null, before: m < upTo ? between(early(last), m, m + 1) : null, biggest: top ? title(top) : null };
     }),
   };
 }
