@@ -1,7 +1,7 @@
 // Events into shows: which events are the same show, whether it is a show at all, and its level.
 import { showKey, titleOf, words } from './names.js';
 
-export const GROUPS = ['service', 'realtor', 'mall', 'other'];
+export const GROUPS = ['service', 'industry', 'realtor', 'mall', 'other'];
 
 // ---- divisions. The first one's keys are plain; another's have its id in front: "d2:elm grove fair", "d2:2026" ----
 export const FIRST = 'd1';
@@ -62,11 +62,11 @@ export function kindOf(state, key) {
   return at && GROUPS.includes(at.level) ? at.level : 'show';
 }
 
-/** Everything with sales or orders, biggest first, service events and the like included. */
-export function everyShow(state, year) {
+/** Everything with sales or orders, biggest first, service events and the like included. booked: also what sold nothing. */
+export function everyShow(state, year, booked = false) {
   const by = new Map(), title = titles(state);
   for (const e of Object.values(state.events)) {
-    if (!worked(e) || (year && e.year !== year)) continue;
+    if ((!booked && !worked(e)) || (year && e.year !== year)) continue;
     const key = keyOf(state, e);
     by.get(key)?.push(e) ?? by.set(key, [e]);
   }

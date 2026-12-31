@@ -2,7 +2,7 @@
 import { MOST_LEVELS, FEWEST_LEVELS, addLevel, addRule, emptyState, removeLevel, removeRule, renameLevel, setShow } from '../state.js';
 import { GROUPS, everyShow, kindOf, levelOf, matches, namesOf, ruleFor } from '../shows.js';
 import { fiveMore, keepQuiz, startQuiz } from '../quiz.js';
-import { html, useState, Button, Few, LevelPicker, NOT_SHOWS, Row, Title, Typed, about, count, whose } from './parts.js';
+import { html, useState, Button, Few, LevelPicker, NOT_SHOWS, OUT, Row, Title, Typed, about, count, whose } from './parts.js';
 
 const has = (word) => `“${word}” in the name`;
 
@@ -14,7 +14,7 @@ export const Rules = ({ app }) => html`<main>
 
 const ByName = ({ app }) => {
   const st = app.state, [word, setWord] = useState(''), [to, setTo] = useState(st.levels[0].id), [empty, setEmpty] = useState(false);
-  const all = [...st.levels, ...NOT_SHOWS], name = (id) => all.find((l) => l.id === id)?.name, hits = word.trim() ? everyShow(st).filter((s) => namesOf(st, s.key).some((k) => matches(word, k))) : [];
+  const all = [...st.levels, ...NOT_SHOWS], name = (id) => all.find((l) => l.id === id)?.name, hits = word.trim() ? everyShow(st, null, true).filter((s) => namesOf(st, s.key).some((k) => matches(word, k))) : [];
   // your own, newest first, then the ones everyone starts with
   const start = emptyState().rules, mine = (r) => !start.some((b) => b.word === r.word && b.to === r.to), list = [...st.rules.filter(mine).reverse(), ...st.rules.filter((r) => !mine(r))];
   const add = () => { if (!word.trim()) return setEmpty(true); app.change((s) => addRule(s, word, all.some((l) => l.id === to) ? to : st.levels[0].id)); setWord(''); };
@@ -51,11 +51,11 @@ const Remembered = ({ app }) => {
   const st = app.state, [find, setFind] = useState(''), [touched, setTouched] = useState([]), q = find.trim().toLowerCase();
   // with nothing typed: the shows, then whatever they took out by hand; the finder looks through everything. A row just changed stays where it is.
   const stays = (s) => kindOf(st, s.key) === 'show' || touched.includes(s.key);
-  const all = everyShow(st), list = q ? all.filter((s) => s.name.toLowerCase().includes(q)) : [...all.filter(stays), ...all.filter((s) => !stays(s) && levelOf(st, s.key).by === 'you')];
+  const all = everyShow(st), list = q ? everyShow(st, null, true).filter((s) => s.name.toLowerCase().includes(q)) : [...all.filter(stays), ...all.filter((s) => !stays(s) && levelOf(st, s.key).by === 'you')];
   const why = (key, at) => (at?.by === 'you' ? 'You picked it' : at?.by === 'rule' ? `Rule: ${has(ruleFor(st, key).word)}` : 'Our guess');
   const line = (s) => {
-    const at = levelOf(st, s.key), group = GROUPS.includes(at?.level) ? NOT_SHOWS.find((g) => g.id === at.level) : { id: 'other', name: 'Not a show' };
-    return html`<${Row} key=${s.key} name=${s.name} sub=${[whose(st, s.key), about(s), why(s.key, at)].filter(Boolean).join(' · ')}><${LevelPicker} levels=${st.levels} more=${[group]} value=${at?.level} label=${`Level for ${s.name}`} onPick=${(id) => { setTouched([...touched, s.key]); app.change((x) => setShow(x, s.key, id, 'you')); }} /><//>`;
+    const at = levelOf(st, s.key), more = GROUPS.includes(at?.level) && at.level !== 'industry' ? [OUT[0], NOT_SHOWS.find((g) => g.id === at.level)] : OUT;
+    return html`<${Row} key=${s.key} name=${s.name} sub=${[whose(st, s.key), about(s), why(s.key, at)].filter(Boolean).join(' · ')}><${LevelPicker} levels=${st.levels} more=${more} value=${at?.level} label=${`Level for ${s.name}`} onPick=${(id) => { setTouched([...touched, s.key]); app.change((x) => setShow(x, s.key, id, 'you')); }} /><//>`;
   };
   return html`<section class="card list"><div class="split mid finder"><div><h2>Shows we remember</h2></div><input type="search" class="field find" aria-label="Find a show" placeholder="Find a show" value=${find} onInput=${(e) => setFind(e.target.value)} /></div>
     <${Few} key=${q} all=${list} first=${12} draw=${line} />${!list.length && html`<p class="muted none">No show matches that.</p>`}</section>`;

@@ -2,7 +2,7 @@
 import { GROUPS, costOf, divOf, divOfKey, keyOf, kindOf, levelOf, mark, titles, worked } from './shows.js';
 
 const SEVERAL = 3;
-const LABEL = { service: 'Service events', realtor: 'Realtor', mall: 'Malls', other: 'Other' };
+const LABEL = { service: 'Service events', industry: 'Industry events', realtor: 'Realtor', mall: 'Malls', other: 'Other' };
 const inYear = (state, year) => Object.values(state.events).filter((e) => e.year === year);
 const sales = (list) => list.reduce((t, e) => t + e.sales.total, 0);
 function totals(list) {
@@ -89,6 +89,9 @@ export const season = once('season', (state, year) => {
     against: f.most ? { year: year - 1, upTo: f.most, now: totals(early(list)), before: totals(last) } : null,
   };
 });
+
+/** Does this coordinator have any industry events at all? */
+export const industryIn = once('industryIn', (state) => Object.values(state.events).some((e) => kindOf(state, keyOf(state, e)) === 'industry'));
 
 /** The year is over, but its file was saved before December was. */
 export const overdue = (state, year, today) => year < Number(today.slice(0, 4)) && closed(state, year) < 12;

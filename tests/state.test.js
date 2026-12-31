@@ -14,7 +14,7 @@ test('starts with Elite, Key, Traditional, 37.5 and the words for what is not a 
   const s = emptyState();
   assert.deepEqual(s.levels.map((l) => l.name), ['Elite', 'Key', 'Traditional']);
   assert.equal(s.rate, 37.5);
-  assert.deepEqual(s.rules.map((r) => [r.word, r.to]), [['service', 'service'], ['realtor', 'realtor'], ['realty', 'realtor'], ['real estate', 'realtor'], ['keller williams', 'realtor'], ['kw', 'realtor'], ['coldwell banker', 'realtor'], ['remax', 'realtor'], ['re/max', 'realtor'], ['mall', 'mall'], ['kiosk', 'mall'], ['fashion square', 'mall'], ['fashion center', 'mall'], ['towne center', 'mall']]);
+  assert.deepEqual(s.rules.map((r) => [r.word, r.to]), [['golf', 'industry'], ['trade show', 'industry'], ['sporting clays', 'industry'], ['service', 'service'], ['realtor', 'realtor'], ['realty', 'realtor'], ['real estate', 'realtor'], ['keller williams', 'realtor'], ['kw', 'realtor'], ['coldwell banker', 'realtor'], ['remax', 'realtor'], ['re/max', 'realtor'], ['mall', 'mall'], ['kiosk', 'mall'], ['fashion square', 'mall'], ['fashion center', 'mall'], ['towne center', 'mall']]);
 });
 
 test('a second file adds and updates, never erases', () => {

@@ -2,7 +2,7 @@
 import { seasonYears } from './numbers.js';
 import { worked, costOf, divOf, divOfKey, keyOf, levelOf, showList } from './shows.js';
 
-const GROUP = { service: 'Service event', realtor: 'Realtor', mall: 'Mall', other: 'Other' }, HOW = { you: 'You picked it', rule: 'A rule', guess: 'Our guess' };
+const GROUP = { service: 'Service event', industry: 'Industry event', realtor: 'Realtor', mall: 'Mall', other: 'Other' }, HOW = { you: 'You picked it', rule: 'A rule', guess: 'Our guess' };
 const text = (value) => ({ value: String(value), type: String }), number = (value) => ({ value, type: Number }), bold = (cell) => ({ ...cell, fontWeight: 'bold' });
 const money = (value) => ({ value, type: Number, format: '$#,##0.00' });
 const day = (s) => ({ value: new Date(s + 'T00:00:00Z'), type: Date, format: 'mm/dd/yyyy' });

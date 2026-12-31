@@ -133,6 +133,14 @@ export const within = once('within', (state, year, a, b) => {
   };
 });
 
+/** Every industry event of a season, the ones that sold nothing too: sold, none, or ahead when the file was saved before it. Biggest first, then by date. */
+export function industry(state, year) {
+  const title = titles(state), saved = (e) => state.seasons[mark(divOf(e)) + year]?.asOf ?? '';
+  return Object.values(state.events).filter((e) => e.year === year && kindOf(state, keyOf(state, e)) === 'industry')
+    .map((e) => ({ id: e.id, key: keyOf(state, e), name: title(e), start: e.start, sales: e.sales.total, is: worked(e) ? 'sold' : e.end > saved(e) ? 'ahead' : 'none' }))
+    .sort((a, b) => b.sales - a.sales || (a.start < b.start ? -1 : 1));
+}
+
 /** For each campaign, up to three seasons of the same months and the same divisions: [[{ year, sales }]], oldest first. A season that can't be set beside the others is left out. */
 export function campaignSeasons(state, year) {
   const f = fair(state, year), now = campaigns(state, year).campaigns;

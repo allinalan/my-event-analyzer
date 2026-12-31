@@ -5,6 +5,8 @@ season stays saved in your own Google Drive (or on your own computer).
 
 Run more than one division? Add every division's files. It keeps them apart, and shows one or all of them together.
 
+Industry events (golf tournaments, trade shows) have a list of their own, and one switch leaves them out of every number.
+
 Open it at https://analyzer.allinautomation.com
 
 - **Nobody else sees your numbers.** There is no server. The page can only talk to Google, and only to files it made itself.

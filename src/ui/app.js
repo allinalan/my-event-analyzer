@@ -2,7 +2,7 @@
 import { GOOGLE_CLIENT_ID } from '../config.js';
 import { makeSaver, openSaved } from '../save.js';
 import { seasonYears } from '../numbers.js';
-import { emptyState, only, parseState } from '../state.js';
+import { emptyState, view, parseState } from '../state.js';
 import { levelOf, showList } from '../shows.js';
 import { deviceStore, heldCopy } from '../store-device.js';
 import { driveStore } from '../store-drive.js';
@@ -47,8 +47,7 @@ function makeApp(draw) {
     /** What the review screens show: everything, or only the division they picked. */
     look() {
       const s = app.state, id = s.divisions.length > 1 && s.divisions.some((d) => d.id === app.div) ? app.div : null;
-      if (!id) return s;
-      if (seen.of !== s || seen.id !== id) seen = { of: s, id, state: only(s, id) };
+      if (seen.of !== s || seen.id !== id) seen = { of: s, id, state: view(s, id) };
       return seen.state;
     },
     pick(id) { app.div = id; draw(); },

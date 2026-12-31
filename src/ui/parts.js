@@ -1,7 +1,8 @@
 // The pieces every screen shares.
 import { html, render, useState, useEffect, useRef } from '../../vendor/preact-htm.js';
-import { closed, seasonYears } from '../numbers.js';
+import { closed, industryIn, seasonYears } from '../numbers.js';
 import { divOfKey } from '../shows.js';
+import { showIndustry } from '../state.js';
 
 export { html, render, useState, useEffect, useRef };
 
@@ -44,8 +45,13 @@ export const whose = (state, key) => (state.divisions.length > 1 ? divName(state
 /** "A", "A and B", "A, B and C". */
 export const listed = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 /** One division or all of them, the same pick on every screen. Nothing here with only one. */
-export const Divisions = ({ app }) => app.state.divisions.length > 1 && html`<div class="line divs" role="group" aria-label="Division"><span class="muted" aria-hidden="true">Division</span><div class="chips">
-  ${[{ id: null, name: `All ${app.state.divisions.length}` }, ...app.state.divisions].map((d) => html`<button type="button" class="chip" key=${d.id} aria-pressed=${(app.look() === app.state ? null : app.div) === d.id ? 'true' : 'false'} onClick=${() => app.pick(d.id)}>${d.id ? divName(app.state, d.id) : d.name}</button>`)}</div></div>`;
+const DivisionRow = ({ app }) => app.state.divisions.length > 1 && html`<div class="line divs" role="group" aria-label="Division"><span class="muted" aria-hidden="true">Division</span><div class="chips">
+  ${[{ id: null, name: `All ${app.state.divisions.length}` }, ...app.state.divisions].map((d) => html`<button type="button" class="chip" key=${d.id} aria-pressed=${(app.div ?? null) === d.id ? 'true' : 'false'} onClick=${() => app.pick(d.id)}>${d.id ? divName(app.state, d.id) : d.name}</button>`)}</div></div>`;
+
+/** Industry events in the numbers, or out of them. Only there for someone who has any. */
+const IndustrySwitch = ({ app }) => { const st = app.state, on = st.industry; return industryIn(st) && html`<button type="button" class="switch" role="switch" aria-checked=${on ? 'true' : 'false'} onClick=${() => app.change((s) => showIndustry(s, !on))}><i aria-hidden="true"></i><span><strong>Industry events</strong> <span class="muted">${on ? 'are counted' : 'are left out of every number'}</span></span></button>`; };
+/** What every screen counts: which divisions, and industry events or not. */
+export const Divisions = ({ app }) => html`<${DivisionRow} app=${app} /><${IndustrySwitch} app=${app} />`;
 
 /** "Jan to Nov", or "" for a whole year. */
 export const span = (upTo) => (upTo === 12 ? '' : upTo === 1 ? 'Jan' : `Jan to ${MONTHS[upTo - 1]}`);
@@ -84,18 +90,20 @@ export const Change = ({ now, before, than }) => {
 };
 
 /** What an event can be when it isn't a show. */
-export const NOT_SHOWS = [{ id: 'service', name: 'Service event' }, { id: 'realtor', name: 'Realtor' }, { id: 'mall', name: 'Mall' }, { id: 'other', name: 'Something else' }];
+export const NOT_SHOWS = [{ id: 'service', name: 'Service event' }, { id: 'industry', name: 'Industry event' }, { id: 'realtor', name: 'Realtor' }, { id: 'mall', name: 'Mall' }, { id: 'other', name: 'Something else' }];
 
 const shade = (i, n) => (i === n - 1 ? 'last' : i);
 /** How strong a level looks: the best is the darkest, the last is plain. */
 export const levelClass = (i, n) => `level l${shade(i, n)}`;
+/** The two kinds worth a button of their own next to the levels. */
+export const OUT = [{ id: 'industry', name: 'Industry event' }, { id: 'other', name: 'Not a show' }];
 /** One tap picks a level. levels: [{ id, name }], best first; more: other choices, such as "Not a show". */
 export const LevelPicker = ({ levels, value, onPick, label, more = [] }) => html`<div class="seg levels" role="group" aria-label=${label}>
   ${levels.map((l, i) => html`<button type="button" key=${l.id} class=${levelClass(i, levels.length)} aria-pressed=${value === l.id ? 'true' : 'false'} onClick=${() => onPick(l.id)}>${l.name}</button>`)}
   ${more.map((l) => html`<button type="button" key=${l.id} class="level other" aria-pressed=${value === l.id ? 'true' : 'false'} onClick=${() => onPick(l.id)}>${l.name}</button>`)}
 </div>`;
 /** "Mar · about $18,900", or "10 times a year · about $900 each". */
-export const about = (show) => { const x = money(show.x >= 1000 ? Math.round(show.x / 100) * 100 : show.x); return show.n > 1 ? `${show.n} times a year · about ${x} each` : `${MONTHS[show.month]} · about ${x}`; };
+export const about = (show) => { if (show.x === 0) return `${MONTHS[show.month]} · no sales`; const x = money(show.x >= 1000 ? Math.round(show.x / 100) * 100 : show.x); return show.n > 1 ? `${show.n} times a year · about ${x} each` : `${MONTHS[show.month]} · about ${x}`; };
 /** A show and its level, one line of a list. */
 export const Row = ({ name, sub, children }) => html`<div class="row"><div class="who"><div class="strong">${name}</div>${sub && html`<div class="muted small">${sub}</div>`}</div>${children}</div>`;
 /** The first few of a long list, and a button for the rest. */

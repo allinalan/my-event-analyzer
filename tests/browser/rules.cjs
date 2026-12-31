@@ -26,7 +26,7 @@ run('rules', {
     await page.getByRole('button', { name: 'Remove the rule for expo' }).click(); await gone(page, '“expo” in the name'); assert.deepEqual(await levels(page, 'expo'), before); assert.deepEqual(page.problems, []);
   },
   'a rule can say it is not a show': async (t) => {
-    const page = await opened(t); for (const label of ['Elite', 'Key', 'Traditional', 'Service event', 'Realtor', 'Mall', 'Something else']) assert.equal(await page.getByLabel('it is').locator('option', { hasText: label }).count(), 1, label);
+    const page = await opened(t); for (const label of ['Elite', 'Key', 'Traditional', 'Service event', 'Industry event', 'Realtor', 'Mall', 'Something else']) assert.equal(await page.getByLabel('it is').locator('option', { hasText: label }).count(), 1, label);
     await rule(page, 'riverside craft', 'Mall'); await go(page, 'shows/2026'); await head(page, 'By event'); await sees(page, 'Malls'); assert.equal(await page.locator('.li', { hasText: 'Riverside Craft' }).count(), 0);
   },
   'adding a rule comes before the list, and the newest rule is on top of it': async (t) => {

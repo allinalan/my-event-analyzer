@@ -83,7 +83,7 @@ const PARTS = {
   same: ['Same shows', (n) => `${n} worked both years`], fresh: ['New or back', (n) => count(n, 'show')], gone: ['Didn\'t come back', (n) => count(n, 'show')],
   moved: ['Moved to other dates', (n) => count(n, 'show')], other: [null, (n) => count(n, 'event')],
 };
-const KIND = { service: 'Service', realtor: 'realtor', mall: 'malls', other: 'other' }, kindsOf = (k) => { const s = listed(['service', 'realtor', 'mall', 'other'].filter((x) => k.includes(x)).map((x) => KIND[x])); return s[0].toUpperCase() + s.slice(1); };
+const KIND = { service: 'service', industry: 'industry', realtor: 'realtor', mall: 'malls', other: 'other' }, kindsOf = (k) => { const s = listed(Object.keys(KIND).filter((x) => k.includes(x)).map((x) => KIND[x])); return s[0].toUpperCase() + s.slice(1); };
 export const Why = ({ parts }) => {
   const most = Math.max(...parts.map((p) => Math.abs(p.change)));
   return parts.map((p) => html`<div class="why" key=${p.id}><span><strong>${PARTS[p.id][0] ?? kindsOf(p.kinds)}</strong> <span class="muted small">${PARTS[p.id][1](p.count)}</span></span>

@@ -77,9 +77,9 @@ Object.assign(checks, {
     const page = await atAdd(t); await drop(page, [await yearOf(2026), '2026-12-30'], [await yearOf(2025), '2026-12-30']); await page.getByRole('button', { name: 'Remove 2025' }).click();
     await sees(page, 'Take 2025 out?'); await press(page, 'Keep it'); assert.equal(await page.getByText('38 events').count(), 2); await page.getByRole('button', { name: 'Remove 2025' }).click(); await press(page, 'Take it out'); await page.waitForFunction(() => document.body.textContent.match(/38 events/g).length === 1);
   },
-  'Not a show offers four kinds and does not count as an answer': async (t) => {
+  'Not a show offers five kinds and does not count as an answer': async (t) => {
     const page = await atAdd(t); await drop(page, [await yearOf(2026), '2026-12-30']); await press(page, 'Sort my shows'); await press(page, 'Next'); const first = await name(page);
-    await press(page, 'Not a show'); for (const k of ['Service event', 'Realtor', 'Mall', 'Something else']) await page.getByRole('button', { name: k, exact: true }).waitFor(); await press(page, 'Mall'); await sees(page, 'Show 1 of 10'); assert.notEqual(await name(page), first);
+    await press(page, 'Not a show'); for (const k of ['Service event', 'Industry event', 'Realtor', 'Mall', 'Something else']) await page.getByRole('button', { name: k, exact: true }).waitFor(); await press(page, 'Mall'); await sees(page, 'Show 1 of 10'); assert.notEqual(await name(page), first);
     await press(page, 'Back'); assert.equal(await name(page), first); await press(page, 'Not sure, skip it'); assert.notEqual(await name(page), first); await sees(page, 'Show 1 of 10');
   },
   'closing the tab in the middle comes back to the same show': async (t) => {

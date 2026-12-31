@@ -1,15 +1,18 @@
 // Everything a coordinator has, in one object. Nothing is changed in place: every function gives back a new one.
 import { FileProblem } from './export.js';
-import { FIRST, divOf, divOfKey, mark, namesOf, root, showOf, worked } from './shows.js';
+import { FIRST, divOf, divOfKey, keyOf, kindOf, mark, namesOf, root, showOf, worked } from './shows.js';
 
 export const MOST_LEVELS = 5, FEWEST_LEVELS = 2;
+
+// first in the list, so a realtor's golf day is still a realtor's
+const INDUSTRY = ['golf', 'trade show', 'sporting clays'].map((word) => ({ word, to: 'industry' }));
 
 export const emptyState = () => ({
   app: 'my-event-analyzer', v: 1, divisions: [{ id: FIRST, name: '' }],
   levels: [{ id: 'l1', name: 'Elite' }, { id: 'l2', name: 'Key' }, { id: 'l3', name: 'Traditional' }],
-  rate: 37.5,
-  rules: [['service', 'service'], ['realtor', 'realtor'], ['realty', 'realtor'], ['real estate', 'realtor'], ['keller williams', 'realtor'], ['kw', 'realtor'], ['coldwell banker', 'realtor'], ['remax', 'realtor'], ['re/max', 'realtor'],
-    ['mall', 'mall'], ['kiosk', 'mall'], ['fashion square', 'mall'], ['fashion center', 'mall'], ['towne center', 'mall']].map(([word, to]) => ({ word, to })),
+  rate: 37.5, industry: true,
+  rules: [...INDUSTRY, ...[['service', 'service'], ['realtor', 'realtor'], ['realty', 'realtor'], ['real estate', 'realtor'], ['keller williams', 'realtor'], ['kw', 'realtor'], ['coldwell banker', 'realtor'], ['remax', 'realtor'], ['re/max', 'realtor'],
+    ['mall', 'mall'], ['kiosk', 'mall'], ['fashion square', 'mall'], ['fashion center', 'mall'], ['towne center', 'mall']].map(([word, to]) => ({ word, to }))],
   events: {}, seasons: {}, shows: {}, same: {}, costs: {}, quiz: null, undo: null,
 });
 
@@ -135,6 +138,15 @@ export const only = (state, div) => ({
   seasons: Object.fromEntries(Object.entries(state.seasons).filter(([k]) => divOfKey(k) === div)),
 });
 
+/** Industry events counted, or left out of what is on screen. Either way they stay saved. */
+export const showIndustry = (state, on) => ({ ...state, industry: on });
+/** Everything a screen counts: one division or all of them, with the industry events or without. */
+export function view(state, div) {
+  const s = div ? only(state, div) : state; if (s.industry) return s;
+  const kinds = new Map(), out = (e) => { const k = keyOf(s, e); if (!kinds.has(k)) kinds.set(k, kindOf(s, k)); return kinds.get(k) === 'industry'; };
+  return { ...s, events: Object.fromEntries(Object.entries(s.events).filter(([, e]) => !out(e))) };
+}
+
 /** Reads a saved copy. Refuses anything else in plain words. */
 export function parseState(text) {
   let s = null;
@@ -143,10 +155,12 @@ export function parseState(text) {
   if (s.v > 2) throw Object.assign(new FileProblem('This file was saved by a newer version of this page. Reload the page, then open it again.'), { newer: true });
   const five = (b) => b && ['total', 'booth', 'sc', 'fl', 'other'].every((k) => Number.isFinite(b[k])), map = (m) => m && typeof m === 'object' && !Array.isArray(m);
   const day = (d) => /^\d{4}-\d\d-\d\d$/.test(d);
+  // saved before industry events had a place of their own
+  if (s.industry === undefined && Array.isArray(s.rules)) s.rules = [...INDUSTRY.filter((r) => !s.rules.some((x) => x?.word === r.word)), ...s.rules];
   const full = { ...emptyState(), ...s }, ids = Array.isArray(full.divisions) ? full.divisions.map((d) => d?.id) : [];
   const fine = Array.isArray(full.levels) && full.levels.length >= FEWEST_LEVELS && full.levels.length <= MOST_LEVELS && full.levels.every((l) => l?.id && typeof l.name === 'string')
     && ids.length > 0 && new Set(ids).size === ids.length && full.divisions.every((d) => /^d\d+$/.test(d?.id) && typeof d.name === 'string')
-    && Number.isFinite(full.rate) && Array.isArray(full.rules) && full.rules.every((r) => typeof r?.word === 'string' && r.to)
+    && Number.isFinite(full.rate) && typeof full.industry === 'boolean' && Array.isArray(full.rules) && full.rules.every((r) => typeof r?.word === 'string' && r.to)
     && [full.events, full.seasons, full.shows, full.same, full.costs].every(map)
     && Object.entries(full.events).every(([id, e]) => e?.id === id && ids.includes(divOf(e)) && typeof e.name === 'string' && day(e.start) && day(e.end) && Number.isInteger(e.year) && e.month >= 0 && e.month <= 11 && five(e.sales) && five(e.orders));
   if (!fine) throw new FileProblem('This file is damaged, so nothing was changed. Open an older copy of it, or drop your VectorConnect files in again.');
