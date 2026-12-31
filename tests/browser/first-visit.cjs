@@ -50,7 +50,7 @@ Object.assign(checks, {
     await press(page, 'Looks right'); await head(page, /events are sorted/); const kept = await page.evaluate(async () => { const { deviceStore } = await import('/src/store-device.js'); return (await deviceStore().open()).state.shows; }); assert.deepEqual(kept[who.toLowerCase()], { level: 'l1', by: 'you' }); for (const a of asked) assert.deepEqual(kept[a.toLowerCase()], { level: 'l3', by: 'you' });
   },
   'a second question closes the first one, and the files after it are still read': async (t) => {
-    const page = await atAdd(t), all = await yearOf(2026); await drop(page, [all, '2026-12-01']); await sees(page, '38 events'); await drop(page, [all.map((e) => ({ ...e, id: '9' + e.id })), '2026-12-30'], [await yearOf(2025), '2026-12-30']); await sees(page, 'Is this the same division?');
+    const page = await atAdd(t), all = await yearOf(2026); await drop(page, [all, '2026-12-01']); await sees(page, '38 events'); await drop(page, [all.map((e) => ({ ...e, id: '9' + e.id })), '2026-12-30'], [await yearOf(2025), '2026-12-30']); await sees(page, 'Which division is this file?');
     await page.getByRole('button', { name: 'Remove 2026' }).click(); await sees(page, 'Take 2026 out?'); await sees(page, /Left out/); await sees(page, /Added 2025/); await press(page, 'Keep it'); assert.equal(await page.getByText('38 events').count(), 2); await press(page, 'Sort my shows'); await head(page, 'What do you call your shows?');
   },
   'the years are right whatever way the browser writes dates': async ({ browser, site }) => {
@@ -65,10 +65,10 @@ Object.assign(checks, {
     const page = await atAdd(t), all = await yearOf(2026); await drop(page, [all, '2026-12-01']); await sees(page, '38 events'); await drop(page, [all.slice(0, 8).concat(all.slice(14)), '2026-12-30']);
     await sees(page, "6 events from your last file aren't in this one. We kept them."); await sees(page, '38 events'); await press(page, 'Take them out'); await sees(page, '32 events');
   },
-  'another division asks first, and no changes nothing': async (t) => {
+  'a file from another division asks which one, and leaving it out changes nothing': async (t) => {
     const page = await atAdd(t), all = await yearOf(2026); await drop(page, [all, '2026-12-01']); await sees(page, '38 events'); const other = all.map((e) => ({ ...e, id: '9' + e.id }));
-    await drop(page, [other, '2026-12-30']); await sees(page, 'Is this the same division?'); await sees(page, '38 events'); await press(page, 'No, leave it out'); await sees(page, '38 events'); await sees(page, /Left out/);
-    await drop(page, [other, '2026-12-30']); await press(page, 'Yes, add it'); await sees(page, '76 events');
+    await drop(page, [other, '2026-12-30']); await sees(page, 'Which division is this file?'); await sees(page, '38 events'); await press(page, 'Leave this file out'); await sees(page, '38 events'); await sees(page, /Left out/);
+    await drop(page, [other, '2026-12-30']); await press(page, 'The same one as before'); await sees(page, '76 events');
   },
   'an older download asks before it replaces newer numbers': async (t) => {
     const page = await atAdd(t), all = await yearOf(2026); await drop(page, [all, '2026-12-30']); await sees(page, '38 events'); await drop(page, [all, '2026-10-03']); await sees(page, 'This file is older'); await sees(page, /Oct 3/); await press(page, "Keep what's here"); await sees(page, /Left out/);

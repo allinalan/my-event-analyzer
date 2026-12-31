@@ -1,7 +1,7 @@
 // More than one division: which one a file is, and a table of what is here for each.
 import { divOf } from '../shows.js';
 import { nameDivision, removeDivision } from '../state.js';
-import { html, useState, Button, count, divName, yearsOf } from './parts.js';
+import { html, useState, Button, Typed, count, divName, yearsOf } from './parts.js';
 import { yearLine } from './files.js';
 
 /** The names someone can't use again. */
@@ -31,9 +31,9 @@ export const WhichDivision = ({ app, ask }) => {
 export const ByDivision = ({ app, today, remove }) => {
   const st = app.state, [open, setOpen] = useState(null), [problem, setProblem] = useState(null), years = yearsOf(st);
   const has = (id, y) => Object.values(st.events).some((e) => e.year === y && divOf(e) === id);
-  const rename = (id) => (e) => {
-    const to = e.target.value.trim(); if (!to || to === divName(st, id)) { e.target.value = divName(st, id); return setProblem(null); }
-    if (taken(st, to, id)) { setProblem(`You already have a division called ${to}.`); e.target.value = divName(st, id); return; }
+  const rename = (id) => (text) => {
+    const to = text.trim(); if (!to || to === divName(st, id)) return setProblem(null);
+    if (taken(st, to, id)) return setProblem(`You already have a division called ${to}.`);
     setProblem(null); app.change((s) => nameDivision(s, id, to));
   };
   const drop = async (id) => {
@@ -45,7 +45,7 @@ export const ByDivision = ({ app, today, remove }) => {
       ${years.map((y) => { const line = has(id, y) && yearLine(st, y, today, id); return html`<td key=${y} data-label=${y}>${line ? html`<div><span class="up">✓ ${count(line.count, 'event')}</span>${line.warn && html`<div class="small muted">${line.warn}</div>`}</div>` : html`<span class="muted">Not added yet</span>`}</td>`; })}
       <td class="r"><${Button} kind="slim" aria-expanded=${open === id ? 'true' : 'false'} aria-label=${`Edit ${divName(st, id)}`} onClick=${() => { setProblem(null); setOpen(open === id ? null : id); }}>${open === id ? 'Close' : 'Edit'}<//></td></tr>`,
     open === id && html`<tr key=${`${id} edit`} class="edit"><td colspan=${years.length + 2}><div class="line ends">
-      <label class="ask-name"><span>Name</span><input type="text" class="field" maxlength="30" value=${divName(st, id)} onChange=${rename(id)} onKeyDown=${(e) => { if (e.key === 'Enter') e.target.blur(); }} /></label>
+      <label class="ask-name"><span>Name</span><${Typed} maxlength="30" value=${divName(st, id)} onKeep=${rename(id)} /></label>
       ${years.filter((y) => has(id, y)).map((y) => html`<${Button} key=${y} onClick=${() => remove(y, id)}>Take ${y} out<//>`)}<${Button} onClick=${() => drop(id)}>Remove ${divName(st, id)}<//></div>
       ${problem && html`<p class="small down wrap" role="alert">${problem}</p>`}</td></tr>`])}</tbody></table></div>`;
 };

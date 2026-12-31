@@ -60,6 +60,13 @@ const Nav = ({ app }) => {
 /** A question or a warning at the top of the page. */
 export const Notice = ({ title, text, children }) => html`<section class="ask" role="alert"><div class="card warn split mid"><div><h2>${title}</h2><p class="muted">${text}</p></div>${children && html`<div class="line">${children}</div>`}</div></section>`;
 
+/** A text box that keeps its answer on Enter or on leaving it. What is being typed is its own until then, so a save landing meanwhile can't wipe it.
+ * onKeep(text): what it doesn't take goes back to value. */
+export const Typed = ({ value, onKeep, ...rest }) => {
+  const [typing, setTyping] = useState(null);
+  return html`<input type="text" class="field" ...${rest} value=${typing ?? value} onInput=${(e) => setTyping(e.target.value)} onChange=${(e) => { const text = e.target.value; setTyping(null); onKeep(text); }} onBlur=${() => setTyping(null)} onKeyDown=${(e) => { if (e.key === 'Enter') e.target.blur(); }} />`;
+};
+
 /** A button that picks a file. */
 export const FilePick = ({ label, say = label, accept, multiple, onFiles, kind = '' }) => html`<label class=${('btn pick ' + kind).trim()}><span>${label}</span>
   <input type="file" accept=${accept} multiple=${multiple} aria-label=${say} onChange=${(e) => { const files = [...e.target.files]; e.target.value = ''; if (files.length) onFiles(files); }} /></label>`;

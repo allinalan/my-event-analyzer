@@ -366,5 +366,6 @@ button.mrow { cursor: pointer; } button.mrow:hover { background: #FAFAFB; } .mro
   .hero h1 { font-size: 38px; }
   .hero > .say, .hero > .show { flex-basis: 100%; }
   .card { padding: 20px 16px; } .card.flush { padding: 0; }
+  .pair a:not(.btn), .look .name { display: inline-block; padding: 11px 0; margin: -11px 0; }
 }
 @media (prefers-reduced-motion: no-preference) { .btn, .seg > * { transition: background-color .12s; } }

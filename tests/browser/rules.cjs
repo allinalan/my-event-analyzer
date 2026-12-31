@@ -2,6 +2,8 @@
 const assert = require('assert'), fs = require('fs'), { open, run, lands } = require('./serve.cjs'), { yearOf, backup, xlsx, asFile } = require('./made-files.cjs');
 const press = (page, name) => page.getByRole('button', { name, exact: true }).click(), sees = (page, text) => page.getByText(text).first().waitFor(), gone = (page, text) => page.waitForFunction((t) => !document.body.textContent.includes(t), text);
 const head = (page, text) => page.getByRole('heading', { level: 1, name: text }).waitFor(), go = (page, to) => page.evaluate((t) => { location.hash = t; }, to);
+/** The Overview's headline for a season, whatever it says about it. */
+const review = (page, y) => head(page, new RegExp(`^${y} (is (up|down|even)|finished) |in ${y}$`));
 const shot = (page, name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
 const drop = async (page, events, exported) => page.getByLabel('Choose files').setInputFiles([asFile('eventSales.xlsx', await xlsx(page, events, exported))]);
 
@@ -25,7 +27,7 @@ run('rules', {
   },
   'a rule can say it is not a show': async (t) => {
     const page = await opened(t); for (const label of ['Elite', 'Key', 'Traditional', 'Service event', 'Realtor', 'Mall', 'Something else']) assert.equal(await page.getByLabel('it is').locator('option', { hasText: label }).count(), 1, label);
-    await rule(page, 'riverside craft', 'Mall'); await go(page, 'shows/2026'); await head(page, 'By event'); await sees(page, 'Malls'); assert.equal(await page.locator('.show-row', { hasText: 'Riverside Craft' }).count(), 0);
+    await rule(page, 'riverside craft', 'Mall'); await go(page, 'shows/2026'); await head(page, 'By event'); await sees(page, 'Malls'); assert.equal(await page.locator('.li', { hasText: 'Riverside Craft' }).count(), 0);
   },
   'adding a rule comes before the list, and the newest rule is on top of it': async (t) => {
     const page = await opened(t, { width: 375 }), card = page.locator('.names'); await page.getByLabel('If the name has').fill('zebra'); await press(page, 'Add rule'); await sees(page, '\u201czebra\u201d in the name');
@@ -34,7 +36,7 @@ run('rules', {
   },
   'a rule with no word is not added': async (t) => { const page = await opened(t), n = (await kept(page)).rules.length; await press(page, 'Add rule'); await sees(page, 'Type a word first.'); assert.equal((await kept(page)).rules.length, n); },
   'renaming a level: every screen says the new name': async (t) => {
-    const page = await opened(t), name = page.getByLabel('Name for level 1'); await name.fill('Top Crown'); await name.press('Enter'); await go(page, 'season/2026'); await sees(page, 'Top Crown'); await go(page, 'shows/2026'); await head(page, 'By event'); assert.equal(await page.locator('.badge', { hasText: 'Top Crown' }).count(), 3); assert.equal(await page.getByText('Elite').count(), 0);
+    const page = await opened(t), name = page.getByLabel('Name for level 1'); await name.fill('Top Crown'); await name.press('Enter'); await go(page, 'season/2026'); await sees(page, 'Top Crown'); await go(page, 'shows/2026'); await head(page, 'By event'); assert.equal(await page.locator('.li .badge', { hasText: 'Top Crown' }).count(), 3); assert.equal(await page.getByText('Elite').count(), 0);
     await go(page, 'rules'); await name.fill('Key'); await name.press('Enter'); await sees(page, 'You already have a level called Key.'); await name.fill(''); await name.press('Enter'); assert.equal(await name.inputValue(), 'Top Crown');
   },
   'a new level moves nothing until they ask for a few questions': async (t) => {
@@ -51,24 +53,24 @@ run('rules', {
     await page.getByLabel('Find a show').fill('sharpening'); const service = page.locator('.row', { hasText: 'Sharpening Service Event' }); await service.getByText('Rule: “service” in the name').waitFor(); await service.getByRole('button', { name: 'Traditional' }).click(); await lands(async () => (await levels(page, 'sharpening'))['sharpening service event'], 'l3');
   },
   'undo last upload puts the season back': async (t) => {
-    const page = await opened(t, { at: 'season/2026' }), total = () => page.textContent('.total'), was = await total(); await go(page, 'add'); await drop(page, await yearOf(2026, { grow: 2 }), '2027-02-01'); await sees(page, /brought up to date/); await go(page, 'season/2026'); await head(page, '2026 season'); assert.notEqual(await total(), was);
-    await go(page, 'seasons'); await press(page, 'Undo last upload'); await sees(page, 'Undo your last upload?'); await press(page, 'Undo it'); await gone(page, 'Undo last upload'); await go(page, 'season/2026'); await head(page, '2026 season'); assert.equal(await total(), was);
+    const page = await opened(t, { at: 'season/2026' }), total = () => page.textContent('.total'), was = await total(); await go(page, 'add'); await drop(page, await yearOf(2026, { grow: 2 }), '2027-02-01'); await sees(page, /brought up to date/); await go(page, 'season/2026'); await review(page, 2026); assert.notEqual(await total(), was);
+    await go(page, 'seasons'); await press(page, 'Undo last upload'); await sees(page, 'Undo your last upload?'); await press(page, 'Undo it'); await gone(page, 'Undo last upload'); await go(page, 'season/2026'); await review(page, 2026); assert.equal(await total(), was);
   },
   'a new year: most of it sorts itself, a few are asked, and closing in the middle loses nothing': async (t) => {
     const page = await opened(t, { at: 'add' }); await drop(page, await newYear(), '2027-06-15'); await sees(page, /Added 2027/); await press(page, 'Sort my shows'); await head(page, '2027 is in'); await shot(page, 'newyear-1280');
     const asked = await page.locator('.ask-row').count(), said = await page.textContent('.lead'); assert.ok(asked >= 1 && asked <= 5, `${asked} asked`); const [, a, b] = said.match(/It sorted (\d+) of (\d+) for you/); assert.equal(b - a, asked); await sees(page, 'Brand New Boat Show'); await sees(page, /About the size of your Elite shows/);
     await sees(page, 'Saved on this computer'); const again = await open(t.browser, null, { context: page.context() }); await again.clock.setFixedTime(new Date('2027-06-21T12:00:00Z')); await again.goto(t.site.url); await head(again, '2027 is in'); await page.close();
-    await again.locator('.ask-row', { hasText: 'Brand New Boat Show' }).getByRole('button', { name: 'Key' }).click(); await press(again, 'See my 2027 season'); await head(again, '2027 season'); const l = await levels(again, ''); assert.equal(l['brand new boat show'], 'l2'); assert.equal(l['tiny bake sale'], 'l3'); assert.deepEqual(again.problems, []);
+    await again.locator('.ask-row', { hasText: 'Brand New Boat Show' }).getByRole('button', { name: 'Key' }).click(); await press(again, 'See my 2027 season'); await review(again, 2027); const l = await levels(again, ''); assert.equal(l['brand new boat show'], 'l2'); assert.equal(l['tiny bake sale'], 'l3'); assert.deepEqual(again.problems, []);
     await go(again, 'add'); await drop(again, await newYear(), '2027-06-20'); await sees(again, /brought up to date/); await press(again, 'Sort my shows'); await head(again, '2027 is in'); await sees(again, /Nothing to ask/); assert.equal(await again.locator('.ask-row').count(), 0);
   },
   'Excel: a real file with a sheet a season, that opens again with the same total': async (t) => {
     const page = await opened(t, { at: 'seasons' }), [file] = await Promise.all([page.waitForEvent('download'), press(page, 'Download to Excel')]); assert.equal(file.suggestedFilename(), 'My Event Analyzer.xlsx');
     const back = await page.evaluate(async (b) => (await readXlsxFile(new File([new Uint8Array(b)], 'a.xlsx'))).map((s) => [s.sheet, s.data.at(-1)[5]]), [...fs.readFileSync(await file.path())]);
-    assert.deepEqual(back.map((b) => b[0]), ['2026', '2025', 'Levels']); await go(page, 'season/2026'); await head(page, '2026 season'); assert.equal(await page.textContent('.total'), '$' + Math.round(back[0][1]).toLocaleString('en-US')); assert.deepEqual(page.problems, []);
+    assert.deepEqual(back.map((b) => b[0]), ['2026', '2025', 'Levels']); await go(page, 'season/2026'); await review(page, 2026); assert.equal(await page.textContent('.total'), '$' + Math.round(back[0][1]).toLocaleString('en-US')); assert.deepEqual(page.problems, []);
   },
   'taking off a rule that sorted something: the menu stays, and one tap sorts what is left over': async (t) => {
     const page = await opened(t); await page.getByRole('button', { name: 'Remove the rule for service' }).click(); await sees(page, '1 show has no level yet'); await page.getByRole('link', { name: 'By event' }).waitFor();
-    await press(page, 'Sort it'); await head(page, '2026 is in'); await press(page, 'See my 2026 season'); await head(page, '2026 season'); assert.equal(await page.getByText('no level yet').count(), 0); assert.equal((await levels(page, 'sharpening'))['sharpening service event'], 'l3');
+    await press(page, 'Sort it'); await head(page, '2026 is in'); await press(page, 'See my 2026 season'); await review(page, 2026); assert.equal(await page.getByText('no level yet').count(), 0); assert.equal((await levels(page, 'sharpening'))['sharpening service event'], 'l3');
   },
   'leaving five more questions halfway: every screen offers the way back, or to drop it': async (t) => {
     const page = await opened(t, { at: 'sorted' }); await press(page, 'Ask me 5 more'); await sees(page, 'Show 1 of 5'); await press(page, 'Key'); await sees(page, 'Show 2 of 5'); await go(page, 'season/2026'); await sees(page, 'You stopped in the middle of sorting'); await press(page, 'Keep going'); await sees(page, 'Show 2 of 5');

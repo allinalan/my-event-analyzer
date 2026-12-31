@@ -2,7 +2,7 @@
 import { MOST_LEVELS, FEWEST_LEVELS, addLevel, addRule, emptyState, removeLevel, removeRule, renameLevel, setShow } from '../state.js';
 import { GROUPS, everyShow, kindOf, levelOf, matches, namesOf, ruleFor } from '../shows.js';
 import { fiveMore, keepQuiz, startQuiz } from '../quiz.js';
-import { html, useState, Button, Few, LevelPicker, NOT_SHOWS, Row, Title, about, count, whose } from './parts.js';
+import { html, useState, Button, Few, LevelPicker, NOT_SHOWS, Row, Title, Typed, about, count, whose } from './parts.js';
 
 const has = (word) => `“${word}” in the name`;
 
@@ -30,7 +30,7 @@ const YourLevels = ({ app }) => {
   const st = app.state, [adding, setAdding] = useState(null), [problem, setProblem] = useState(null), shows = everyShow(st), n = st.levels.length;
   const holds = (id) => shows.filter((s) => levelOf(st, s.key)?.level === id).length, bare = shows.length > 0 ? st.levels.filter((l) => !holds(l.id)) : [];
   const taken = (name, id) => { const is = st.levels.some((l) => l.id !== id && l.name.toLowerCase() === name.trim().toLowerCase()); setProblem(is ? `You already have a level called ${name.trim()}.` : null); return is; };
-  const rename = (l) => (e) => { const to = e.target.value; if (to.trim() && to.trim() !== l.name && !taken(to, l.id)) app.change((s) => renameLevel(s, l.id, to)); else e.target.value = l.name; };
+  const rename = (l) => (to) => { if (to.trim() && to.trim() !== l.name && !taken(to, l.id)) app.change((s) => renameLevel(s, l.id, to)); };
   const remove = async (l, i) => {
     const has = holds(l.id), below = (st.levels[i + 1] ?? st.levels[i - 1]).name;
     if (await app.confirm({ title: `Remove ${l.name}?`, text: has ? `Its ${count(has, 'show')} become${has === 1 ? 's' : ''} ${below}.` : 'Nothing is in it.', yes: 'Remove it', no: 'Keep it' })) app.change((s) => removeLevel(s, l.id));
@@ -38,7 +38,7 @@ const YourLevels = ({ app }) => {
   const add = () => { if (!adding.trim() || taken(adding)) return; app.change((s) => addLevel(s, adding)); setAdding(null); };
   const few = () => { app.change((s) => ({ ...s, quiz: keepQuiz(fiveMore(startQuiz(s))) })); app.go('quiz'); };
   return html`<section class="card stack"><div><h2>Your levels</h2><p class="muted">Rename one and every season follows.</p></div>
-    ${st.levels.map((l, i) => html`<div class="name-row" key=${l.id}><div><input type="text" class="field" aria-label=${`Name for level ${i + 1}`} maxlength="24" value=${l.name} onChange=${rename(l)} onKeyDown=${(e) => { if (e.key === 'Enter') e.target.blur(); }} />
+    ${st.levels.map((l, i) => html`<div class="name-row" key=${l.id}><div><${Typed} aria-label=${`Name for level ${i + 1}`} maxlength="24" value=${l.name} onKeep=${rename(l)} />
       ${n > FEWEST_LEVELS && html`<${Button} aria-label=${`Remove ${l.name}`} onClick=${() => remove(l, i)}>Remove<//>`}</div></div>`)}
     ${adding !== null ? html`<div class="name-row"><div><input type="text" class="field" aria-label="Name for the new level" placeholder="Type a name" maxlength="24" value=${adding} onInput=${(e) => { setAdding(e.target.value); setProblem(null); }} onKeyDown=${(e) => { if (e.key === 'Enter') add(); }} /><${Button} kind="primary" onClick=${add}>Add it<//></div></div>`
       : n < MOST_LEVELS && html`<div><${Button} onClick=${() => setAdding('')}>Add a level<//></div>`}

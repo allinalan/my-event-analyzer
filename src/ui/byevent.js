@@ -5,7 +5,7 @@ import { alike } from '../names.js';
 import { story } from '../review.js';
 import { alsoCalled } from '../shows.js';
 import { joinShows, setCost, setRate, unjoin } from '../state.js';
-import { html, useRef, useState, Badge, Button, Change, Divisions, MONTHS, Split, Title, Years, count, listed, money, signed, span, whose, yearAt } from './parts.js';
+import { html, useRef, useState, Badge, Button, Change, Divisions, MONTHS, Split, Title, Typed, Years, count, listed, money, signed, span, whose, yearAt } from './parts.js';
 
 const TABS = [['grew', 'Grew'], ['shrank', 'Shrank'], ['new', 'New'], ['back', 'Back'], ['gone', 'Didn\'t return']];
 const SAY = { new: 'New', back: 'Back after a year off', gone: 'Didn\'t return', later: 'Not yet this year', early: 'Can\'t compare yet' };
@@ -92,17 +92,11 @@ const Story = ({ app, state, r, year, rows }) => {
   </section>`;
 };
 
-const enter = (e) => { if (e.key === 'Enter') e.target.blur(); };
 const Rate = ({ app }) => {
-  const keep = (e) => { const n = Number(e.target.value.replace('%', '').trim()); if (e.target.value.trim() !== '' && Number.isFinite(n) && n !== app.state.rate) app.change((s) => setRate(s, n)); e.target.value = app.state.rate; };
-  return html`<input type="text" inputmode="decimal" class="field" aria-label="What reps keep of each sale, before booth cost" value=${app.state.rate} onChange=${keep} onKeyDown=${enter} />`;
+  const keep = (text) => { const typed = text.replace('%', '').trim(), n = Number(typed); if (typed !== '' && Number.isFinite(n) && n !== app.state.rate) app.change((s) => setRate(s, n)); };
+  return html`<${Typed} inputmode="decimal" aria-label="What reps keep of each sale, before booth cost" value=${String(app.state.rate)} onKeep=${keep} />`;
 };
 const Cost = ({ app, r, year, cost }) => {
-  const shown = cost === null ? '' : money(cost);
-  const keep = (e) => {
-    const typed = e.target.value.replace(/[$,\s]/g, ''), n = typed === '' ? null : Number(typed);
-    if (n === null ? cost !== null : Number.isFinite(n) && n >= 0 && n !== cost) return app.change((s) => setCost(s, year, r.key, n));
-    e.target.value = shown;
-  };
-  return html`<input type="text" inputmode="decimal" class="field cost" placeholder="Add" aria-label=${`Booth cost for ${r.name} in ${year}`} value=${shown} onChange=${keep} onKeyDown=${enter} />`;
+  const keep = (text) => { const typed = text.replace(/[$,\s]/g, ''), n = typed === '' ? null : Number(typed); if (n === null ? cost !== null : Number.isFinite(n) && n >= 0 && n !== cost) app.change((s) => setCost(s, year, r.key, n)); };
+  return html`<${Typed} inputmode="decimal" class="field cost" placeholder="Add" aria-label=${`Booth cost for ${r.name} in ${year}`} value=${cost === null ? '' : money(cost)} onKeep=${keep} />`;
 };
