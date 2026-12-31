@@ -1,5 +1,5 @@
 'use strict';
-const assert = require('assert'), { open, run } = require('./serve.cjs'), { fakeGoogle } = require('./fake-google.cjs'), { yearOf, backup } = require('./made-files.cjs');
+const assert = require('assert'), { open, run, lands } = require('./serve.cjs'), { fakeGoogle } = require('./fake-google.cjs'), { yearOf, backup } = require('./made-files.cjs');
 const press = (page, name) => page.getByRole('button', { name, exact: true }).click();
 const sees = (page, text) => page.getByText(text).first().waitFor({ timeout: 4000 });
 const rate = (g) => JSON.parse(g.live()[0].text).rate;
@@ -44,7 +44,7 @@ run('saving', {
   "Google's pass runs out and the tab is closed: the next visit offers the changes": async (t) => {
     const { g, page, context } = await signedIn(t); g.expire(); await change(page, 31); await page.getByRole('button', { name: 'Save to Google Drive' }).waitFor(); await page.close();
     const again = await open(t.browser, t.site.url, { context }); await press(again, 'Open my seasons'); await sees(again, 'You have changes from last time'); assert.equal(rate(g), 30);
-    await press(again, 'Save them'); await sees(again, 'Saved to your Google Drive'); assert.equal(rate(g), 31); assert.equal(await again.getByText('You have changes from last time').count(), 0);
+    await press(again, 'Save them'); await lands(() => rate(g), 31); await sees(again, 'Saved to your Google Drive'); assert.equal(await again.getByText('You have changes from last time').count(), 0);
     await again.reload(); await press(again, 'Open my seasons'); await sees(again, 'My seasons'); assert.equal(await again.getByText('You have changes from last time').count(), 0);
   },
   'no internet: it says so, and saves by itself when it is back': async (t) => {

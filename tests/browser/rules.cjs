@@ -1,5 +1,5 @@
 'use strict';
-const assert = require('assert'), fs = require('fs'), { open, run } = require('./serve.cjs'), { yearOf, backup, xlsx, asFile } = require('./made-files.cjs');
+const assert = require('assert'), fs = require('fs'), { open, run, lands } = require('./serve.cjs'), { yearOf, backup, xlsx, asFile } = require('./made-files.cjs');
 const press = (page, name) => page.getByRole('button', { name, exact: true }).click(), sees = (page, text) => page.getByText(text).first().waitFor(), gone = (page, text) => page.waitForFunction((t) => !document.body.textContent.includes(t), text);
 const head = (page, text) => page.getByRole('heading', { level: 1, name: text }).waitFor(), go = (page, to) => page.evaluate((t) => { location.hash = t; }, to);
 const shot = (page, name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
@@ -46,9 +46,9 @@ run('rules', {
     await page.getByRole('button', { name: 'Remove Elite' }).click(); await press(page, 'Remove it'); await page.waitForFunction(() => document.querySelector('[aria-label="Name for level 1"]').value === 'Key'); assert.equal(Object.values(await levels(page, 'home show')).filter((l) => l === 'l1').length, 0);
   },
   'a show can be moved, taken out, found again and brought back': async (t) => {
-    const page = await opened(t), row = page.locator('.row', { hasText: 'Elm Grove Home Show' }); await row.getByRole('button', { name: 'Not a show' }).click(); assert.equal((await levels(page, 'elm grove home'))['elm grove home show'], 'other');
-    await row.getByRole('button', { name: 'Elite' }).click(); assert.equal((await levels(page, 'elm grove home'))['elm grove home show'], 'l1'); await sees(page, 'You picked it');
-    await page.getByLabel('Find a show').fill('sharpening'); const service = page.locator('.row', { hasText: 'Sharpening Service Event' }); await service.getByText('Rule: “service” in the name').waitFor(); await service.getByRole('button', { name: 'Traditional' }).click(); assert.equal((await levels(page, 'sharpening'))['sharpening service event'], 'l3');
+    const page = await opened(t), row = page.locator('.row', { hasText: 'Elm Grove Home Show' }); await row.getByRole('button', { name: 'Not a show' }).click(); await lands(async () => (await levels(page, 'elm grove home'))['elm grove home show'], 'other');
+    await row.getByRole('button', { name: 'Elite' }).click(); await lands(async () => (await levels(page, 'elm grove home'))['elm grove home show'], 'l1'); await sees(page, 'You picked it');
+    await page.getByLabel('Find a show').fill('sharpening'); const service = page.locator('.row', { hasText: 'Sharpening Service Event' }); await service.getByText('Rule: “service” in the name').waitFor(); await service.getByRole('button', { name: 'Traditional' }).click(); await lands(async () => (await levels(page, 'sharpening'))['sharpening service event'], 'l3');
   },
   'undo last upload puts the season back': async (t) => {
     const page = await opened(t, { at: 'season/2026' }), total = () => page.textContent('.total'), was = await total(); await go(page, 'add'); await drop(page, await yearOf(2026, { grow: 2 }), '2027-02-01'); await sees(page, /brought up to date/); await go(page, 'season/2026'); await head(page, '2026 season'); assert.notEqual(await total(), was);
@@ -72,7 +72,7 @@ run('rules', {
   },
   'leaving five more questions halfway: every screen offers the way back, or to drop it': async (t) => {
     const page = await opened(t, { at: 'sorted' }); await press(page, 'Ask me 5 more'); await sees(page, 'Show 1 of 5'); await press(page, 'Key'); await sees(page, 'Show 2 of 5'); await go(page, 'season/2026'); await sees(page, 'You stopped in the middle of sorting'); await press(page, 'Keep going'); await sees(page, 'Show 2 of 5');
-    await sees(page, 'Saved on this computer'); await page.reload(); await sees(page, 'Show 2 of 5'); await go(page, 'seasons'); await press(page, 'Leave it'); await page.waitForFunction(() => !document.body.textContent.includes('You stopped')); assert.equal((await kept(page)).quiz, null);
+    await sees(page, 'Saved on this computer'); await page.reload(); await sees(page, 'Show 2 of 5'); await go(page, 'seasons'); await press(page, 'Leave it'); await page.waitForFunction(() => !document.body.textContent.includes('You stopped')); await lands(async () => (await kept(page)).quiz, null);
   },
   'on a phone: nothing scrolls sideways, every button is big enough': async (t) => {
     const page = await opened(t, { width: 375 }), fits = async (at) => { assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, at); const small = await page.$$eval('button, a[href], select, input', (all) => all.filter((b) => b.offsetParent && !b.closest('p, footer, .pick') && b.getBoundingClientRect().height < 43.5).map((b) => b.outerHTML.slice(0, 90))); assert.deepEqual(small, [], at); };
