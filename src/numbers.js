@@ -1,5 +1,5 @@
 // A season in numbers, and next to the one before it. Only months that are over in both are compared.
-import { GROUPS, costOf, keyOf, kindOf, levelOf, worked } from './shows.js';
+import { GROUPS, costOf, keyOf, kindOf, levelOf, titles, worked } from './shows.js';
 
 const SEVERAL = 3;
 const LABEL = { service: 'Service events', realtor: 'Realtor', mall: 'Malls', other: 'Other' };
@@ -68,7 +68,7 @@ export function groups(state, year) {
  */
 export function byEvent(state, year) {
   const rows = new Map(), row = (e) => { const key = keyOf(state, e); if (!rows.has(key)) rows.set(key, { now: [], before: [], older: false, booked: false }); return rows.get(key); };
-  const asOf = state.seasons[year]?.asOf ?? '', here = finished(state, year), last = finished(state, year - 1), upTo = both(state, year), comparable = !!state.seasons[year - 1];
+  const title = titles(state), asOf = state.seasons[year]?.asOf ?? '', here = finished(state, year), last = finished(state, year - 1), upTo = both(state, year), comparable = !!state.seasons[year - 1];
   for (const e of Object.values(state.events)) {
     if (e.year === year && worked(e)) row(e).now.push(e);
     else if (e.year === year && e.end > asOf) row(e).booked = true;
@@ -92,7 +92,7 @@ export function byEvent(state, year) {
       if (r.booked || !over) status = 'later'; else { status = 'gone'; set = over === r.before.length ? all : part(here); }
     }
     const list = r.now.length ? r.now : r.before, latest = list.reduce((a, b) => (b.start > a.start ? b : a));
-    return { key, name: latest.name, level: levelOf(state, key)?.level ?? null, month: list.reduce((a, b) => (b.start < a.start ? b : a)).month, dates: r.now.length, before, now, status,
+    return { key, name: title(latest), level: levelOf(state, key)?.level ?? null, month: list.reduce((a, b) => (b.start < a.start ? b : a)).month, dates: r.now.length, before, now, status,
       change: set && set.now - set.before, pct: set && set.before > 0 ? (set.now / set.before - 1) * 100 : null, than: set && set !== all ? set : null };
   }).sort((a, b) => b.now - a.now || b.before - a.before || (a.key < b.key ? -1 : 1));
 }
@@ -106,7 +106,7 @@ export function movers(state, year) {
 
 /** sales is the whole campaign so far; now and before are its finished months only. */
 export function campaigns(state, year) {
-  const list = inYear(state, year).filter(worked), last = inYear(state, year - 1).filter(worked), upTo = both(state, year);
+  const list = inYear(state, year).filter(worked), last = inYear(state, year - 1).filter(worked), upTo = both(state, year), title = titles(state);
   const between = (l, a, b) => sales(l.filter((e) => e.month >= a && e.month < b));
   return {
     campaigns: [['Campaign I', 'Jan to Apr', 0], ['Campaign II', 'May to Aug', 4], ['Campaign III', 'Sep to Dec', 8]].map(([name, span, a]) => {
@@ -115,7 +115,7 @@ export function campaigns(state, year) {
     }),
     months: Array.from({ length: 12 }, (_, m) => {
       const here = list.filter((e) => e.month === m), top = here.filter((e) => kindOf(state, keyOf(state, e)) === 'show').sort((a, b) => b.sales.total - a.sales.total)[0];
-      return { month: m, now: sales(here), before: m < upTo ? between(last, m, m + 1) : null, biggest: top?.name ?? null };
+      return { month: m, now: sales(here), before: m < upTo ? between(last, m, m + 1) : null, biggest: top ? title(top) : null };
     }),
   };
 }

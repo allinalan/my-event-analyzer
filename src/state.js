@@ -8,7 +8,8 @@ export const emptyState = () => ({
   app: 'my-event-analyzer', v: 1,
   levels: [{ id: 'l1', name: 'Elite' }, { id: 'l2', name: 'Key' }, { id: 'l3', name: 'Traditional' }],
   rate: 37.5,
-  rules: [['service', 'service'], ['realtor', 'realtor'], ['realty', 'realtor'], ['keller williams', 'realtor'], ['coldwell banker', 'realtor'], ['mall', 'mall']].map(([word, to]) => ({ word, to })),
+  rules: [['service', 'service'], ['realtor', 'realtor'], ['realty', 'realtor'], ['real estate', 'realtor'], ['keller williams', 'realtor'], ['kw', 'realtor'], ['coldwell banker', 'realtor'], ['remax', 'realtor'], ['re/max', 'realtor'],
+    ['mall', 'mall'], ['kiosk', 'mall'], ['fashion square', 'mall'], ['fashion center', 'mall'], ['towne center', 'mall']].map(([word, to]) => ({ word, to })),
   events: {}, seasons: {}, shows: {}, same: {}, costs: {}, quiz: null, undo: null,
 });
 

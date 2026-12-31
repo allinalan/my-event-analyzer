@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { eventId, cleanName, showKey } from '../src/names.js';
+import { eventId, cleanName, showKey, titleOf, alike } from '../src/names.js';
 
 const same = (a, b) => assert.equal(showKey(a), showKey(b));
 const apart = (a, b) => assert.notEqual(showKey(a), showKey(b));
@@ -39,4 +39,19 @@ test('a key is never empty or a scrap', () => {
 
 test('a short or holiday name with the year in it is still the same show next year', () => {
   same('1 - 4th of July 2025', '2 - 4th of July 2026'); same('1 - NFR 2025', '2 - NFR 2026'); same('1 - 2025 Expo', '2 - Expo'); same('1 - 4th of July', '2 - 2026 4th of July');
+});
+
+test('the title leaves out a date in front, and the month too when it goes by several', () => {
+  assert.equal(titleOf(['12/19 Mill Pond Family Market']), 'Mill Pond Family Market');
+  assert.equal(titleOf(['4/28 - Riverside Craft Fair']), 'Riverside Craft Fair');
+  assert.equal(titleOf(['Lakeview Swap Meet - October', 'Lakeview Swap Meet - November']), 'Lakeview Swap Meet');
+  assert.equal(titleOf(["Lakeview Swap Meet Dec 24'", "Lakeview Swap Meet Nov 24'"]), 'Lakeview Swap Meet');
+  assert.equal(titleOf(['Lakeview Fair November', 'Lakeview Fair November']), 'Lakeview Fair November');
+  assert.deepEqual(['12/19', '4th of July Fair', 'May Day Fair'].map((n) => titleOf([n])), ['12/19', '4th of July Fair', 'May Day Fair']);
+  assert.equal(titleOf(['November', 'October']), 'October');
+});
+
+test('two names are alike when most of their words are the same', () => {
+  for (const [a, b] of [['Pine Valley Harvest Wine Festival', 'Pine Valley Harvest Wine & Music Fest'], ['Highland County Home & Garden Expo', 'Highland County Home and Garden Show 2025']]) assert.ok(alike(a, b) >= 0.6, `${a} / ${b}`);
+  for (const [a, b] of [['Riverside Home Show', 'Lakeview Auto Expo'], ['Harbor Home Show', 'Harbor Living Expo'], ['Cedar Falls Spring Wine Fest', 'Cedar Falls Fall Wine Fest'], ['4th of July', 'May Day']]) assert.ok(alike(a, b) < 0.6, `${a} / ${b}`);
 });

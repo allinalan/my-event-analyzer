@@ -15,6 +15,21 @@ export const words = (name) => cleanName(name).toLowerCase().replace(/['’.]/g,
   .replace(/\bfestival\b/g, 'fest').replace(/[^\p{L}\d ]/gu, ' ')
   .replace(/\b(the|annual|at|in|of|and)\b/g, ' ').split(/\s+/).filter(Boolean).join(' ');
 
+const DATE_FIRST = /^\d{1,2}\/\d{1,2}(\/\d{2,4})?\s*[-–—]?\s*/, MONTH_LAST = new RegExp(`\\s*[-–—]?\\s*\\b(${MONTH_WORDS})\\b\\.?(\\s+['’]?\\d{2,4}['’]?)?\\s*$`, 'i');
+/** What to call a show, from the names it was filed under, the one to show last: no date in front, and no month when it has several. */
+export function titleOf(names) {
+  const last = names[names.length - 1], key = showKey(last), several = new Set(names.filter((n) => showKey(n) === key)).size > 1;
+  const bare = last.replace(DATE_FIRST, '') || last;
+  return (several && bare.replace(MONTH_LAST, '')) || bare;
+}
+
+/** How much two names have in common, 0 to 1. A spring show is never like a fall one. */
+export function alike(a, b) {
+  const [x, y] = [a, b].map((n) => new Set(words(n).split(' ').filter(Boolean))), both = [...x].filter((w) => y.has(w)).length;
+  const [p, q] = [x, y].map((s) => ['spring', 'summer', 'fall', 'winter'].find((w) => s.has(w === 'fall' && s.has('autumn') ? 'autumn' : w)));
+  return !both || (p && q && p !== q) ? 0 : both / (x.size + y.size - both);
+}
+
 /** The same show has the same key every year. */
 export function showKey(name) {
   const w = words(name);

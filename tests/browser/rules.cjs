@@ -27,6 +27,11 @@ run('rules', {
     const page = await opened(t); for (const label of ['Elite', 'Key', 'Traditional', 'Service event', 'Realtor', 'Mall', 'Something else']) assert.equal(await page.getByLabel('it is').locator('option', { hasText: label }).count(), 1, label);
     await rule(page, 'riverside craft', 'Mall'); await go(page, 'shows/2026'); await head(page, 'By event'); await sees(page, 'Malls'); assert.equal(await page.locator('.show-row', { hasText: 'Riverside Craft' }).count(), 0);
   },
+  'adding a rule comes before the list, and the newest rule is on top of it': async (t) => {
+    const page = await opened(t, { width: 375 }), card = page.locator('.names'); await page.getByLabel('If the name has').fill('zebra'); await press(page, 'Add rule'); await sees(page, '\u201czebra\u201d in the name');
+    const y = async (l) => (await l.boundingBox()).y, first = card.locator('.row:not(.add)').first(); assert.ok(await y(card.getByRole('button', { name: 'Add rule' })) < await y(first)); assert.match(await first.textContent(), /zebra/);
+    await card.getByRole('button', { name: /^Show \d+ more$/ }).click(); assert.equal(await card.getByRole('button', { name: /^Remove the rule for/ }).count(), (await kept(page)).rules.length);
+  },
   'a rule with no word is not added': async (t) => { const page = await opened(t), n = (await kept(page)).rules.length; await press(page, 'Add rule'); await sees(page, 'Type a word first.'); assert.equal((await kept(page)).rules.length, n); },
   'renaming a level: every screen says the new name': async (t) => {
     const page = await opened(t), name = page.getByLabel('Name for level 1'); await name.fill('Top Crown'); await name.press('Enter'); await go(page, 'season/2026'); await sees(page, 'Top Crown'); await go(page, 'shows/2026'); await head(page, 'By event'); assert.equal(await page.locator('.badge', { hasText: 'Top Crown' }).count(), 3); assert.equal(await page.getByText('Elite').count(), 0);

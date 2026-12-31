@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyState, addFile, setShow, addRule, removeRule, joinShows, unjoin, setCost } from '../src/state.js';
 import { worked, keyOf, kindOf, levelOf, showList, costOf, alsoCalled } from '../src/shows.js';
+import { byEvent } from '../src/numbers.js';
 import { ev, file } from './made-up.js';
 
 const has = (...events) => addFile(emptyState(), file(events)).state;
@@ -75,4 +76,17 @@ test('a joined show says what else it is called, and which name splits it off', 
   const back = joinShows(addFile(emptyState(), file([ev('1', 'Harbor Home Show', '2027-03-03', 5), ev('2', 'Harbor Living Expo', '2026-03-03', 5)])).state, 'harbor home show', 'harbor living expo');
   assert.deepEqual(alsoCalled(back, 'harbor living expo', 'Harbor Home Show'), [{ key: 'harbor home show', name: 'Harbor Living Expo' }]);
   assert.deepEqual(alsoCalled(emptyState(), 'x', 'X'), []);
+});
+
+test('malls and realtors are known by the names they really go by', () => {
+  const names = { mall: ['Lakeview Fashion Square', 'Northgate Fashion Center', 'Highland Towne Center', 'Riverbend Kiosk'], realtor: ['KW Lakeview', 'Remax Northgate', 'RE/MAX Highland', 'Oak Tree Real Estate'], show: ['Old Town Center Art Fair', 'Lakeview Fashion Expo', 'Highland Community Center Craft Fair'] };
+  const s = has(...Object.values(names).flat().map((n, i) => ev(String(i + 1), n, '2026-01-01', 100)));
+  for (const [kind, list] of Object.entries(names)) for (const n of list) assert.equal(kindOf(s, keyOf(s, { name: n })), kind, n);
+});
+
+test('a market with a date in every name goes by its own name', () => {
+  const s = has(ev('1', '1/24 Mill Pond Family Market', '2026-01-24', 100), ev('2', '12/19 Mill Pond Family Market', '2026-12-19', 200)), [x] = showList(s);
+  assert.deepEqual([x.name, x.dates], ['Mill Pond Family Market', 2]); assert.equal(byEvent(s, 2026)[0].name, 'Mill Pond Family Market');
+  const j = joinShows(has(ev('1', '1/24 Mill Pond Market', '2026-01-24', 100), ev('2', 'Pond Side Market - June', '2026-06-19', 200)), 'mill pond market', 'pond side market');
+  assert.deepEqual([showList(j)[0].name, alsoCalled(j, showList(j)[0].key, showList(j)[0].name).map((a) => a.name)], ['Pond Side Market - June', ['Mill Pond Market']]);
 });

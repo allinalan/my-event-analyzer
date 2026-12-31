@@ -14,7 +14,7 @@ test('starts with Elite, Key, Traditional, 37.5 and the words for what is not a 
   const s = emptyState();
   assert.deepEqual(s.levels.map((l) => l.name), ['Elite', 'Key', 'Traditional']);
   assert.equal(s.rate, 37.5);
-  assert.deepEqual(s.rules.map((r) => [r.word, r.to]), [['service', 'service'], ['realtor', 'realtor'], ['realty', 'realtor'], ['keller williams', 'realtor'], ['coldwell banker', 'realtor'], ['mall', 'mall']]);
+  assert.deepEqual(s.rules.map((r) => [r.word, r.to]), [['service', 'service'], ['realtor', 'realtor'], ['realty', 'realtor'], ['real estate', 'realtor'], ['keller williams', 'realtor'], ['kw', 'realtor'], ['coldwell banker', 'realtor'], ['remax', 'realtor'], ['re/max', 'realtor'], ['mall', 'mall'], ['kiosk', 'mall'], ['fashion square', 'mall'], ['fashion center', 'mall'], ['towne center', 'mall']]);
 });
 
 test('a second file adds and updates, never erases', () => {
@@ -132,7 +132,7 @@ test('the rate stays between 0 and 100', () => assert.deepEqual([setRate(emptySt
 
 test('the same word twice is one rule', () => {
   const s = addRule(addRule(emptyState(), ' Expo ', 'l1'), 'expo', 'l2'); assert.equal(s.rules.filter((r) => r.word === 'expo').length, 1);
-  assert.equal(s.rules.at(-1).to, 'l2'); assert.equal(removeRule(s, 'expo').rules.length, 6); assert.equal(addRule(emptyState(), '  ', 'l1').rules.length, 6);
+  assert.equal(s.rules.at(-1).to, 'l2'); assert.deepEqual(removeRule(s, 'expo').rules, emptyState().rules); assert.deepEqual(addRule(emptyState(), '  ', 'l1').rules, emptyState().rules);
 });
 
 test('joining never makes a circle', () => {

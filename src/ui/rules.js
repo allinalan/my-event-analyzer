@@ -1,5 +1,5 @@
 // Rules by name, the levels themselves, and every show with its level.
-import { MOST_LEVELS, FEWEST_LEVELS, addLevel, addRule, removeLevel, removeRule, renameLevel, setShow } from '../state.js';
+import { MOST_LEVELS, FEWEST_LEVELS, addLevel, addRule, emptyState, removeLevel, removeRule, renameLevel, setShow } from '../state.js';
 import { GROUPS, everyShow, kindOf, levelOf, matches, namesOf, ruleFor } from '../shows.js';
 import { fiveMore, keepQuiz, startQuiz } from '../quiz.js';
 import { html, useState, Button, Few, LevelPicker, NOT_SHOWS, Row, Title, about, count } from './parts.js';
@@ -15,12 +15,14 @@ export const Rules = ({ app }) => html`<main>
 const ByName = ({ app }) => {
   const st = app.state, [word, setWord] = useState(''), [to, setTo] = useState(st.levels[0].id), [empty, setEmpty] = useState(false);
   const all = [...st.levels, ...NOT_SHOWS], name = (id) => all.find((l) => l.id === id)?.name, hits = word.trim() ? everyShow(st).filter((s) => namesOf(st, s.key).some((k) => matches(word, k))) : [];
+  // your own, newest first, then the ones everyone starts with
+  const start = emptyState().rules, mine = (r) => !start.some((b) => b.word === r.word && b.to === r.to), list = [...st.rules.filter(mine).reverse(), ...st.rules.filter((r) => !mine(r))];
   const add = () => { if (!word.trim()) return setEmpty(true); app.change((s) => addRule(s, word, all.some((l) => l.id === to) ? to : st.levels[0].id)); setWord(''); };
   return html`<section class="card list names"><h2>Rules by name</h2>
-    ${st.rules.map((r) => html`<${Row} key=${r.word} name=${has(r.word)} sub=${name(r.to)}><${Button} kind="slim" aria-label=${`Remove the rule for ${r.word}`} onClick=${() => app.change((s) => removeRule(s, r.word))}>Remove<//><//>`)}
     <div class="row add"><label><span>If the name has</span><input type="text" class="field" placeholder="A word, like expo" maxlength="40" value=${word} onInput=${(e) => { setWord(e.target.value); setEmpty(false); }} onKeyDown=${(e) => { if (e.key === 'Enter') add(); }} /></label>
       <label><span>it is</span><select class="field" value=${to} onChange=${(e) => setTo(e.target.value)}>${all.map((l) => html`<option key=${l.id} value=${l.id}>${l.name}</option>`)}</select></label><${Button} onClick=${add}>Add rule<//></div>
     <p class="small muted" aria-live="polite">${empty ? 'Type a word first.' : !word.trim() ? 'A show you picked yourself keeps your pick.' : hits.length ? `Matches ${count(hits.length, 'show')}: ${hits.slice(0, 3).map((h) => h.name).join(', ')}${hits.length > 3 ? '…' : ''}` : 'No show here has that yet. It will wait for one.'}</p>
+    <${Few} all=${list} first=${6} draw=${(r) => html`<${Row} key=${r.word} name=${has(r.word)} sub=${name(r.to)}><${Button} kind="slim" aria-label=${`Remove the rule for ${r.word}`} onClick=${() => app.change((s) => removeRule(s, r.word))}>Remove<//><//>`} />
   </section>`;
 };
 

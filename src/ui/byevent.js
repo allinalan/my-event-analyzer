@@ -1,5 +1,6 @@
 // Every show next to the same show last year, with its booth cost, and a way to join one that was renamed.
 import { byEvent, groups } from '../numbers.js';
+import { alike } from '../names.js';
 import { alsoCalled, costOf } from '../shows.js';
 import { joinShows, setCost, unjoin } from '../state.js';
 import { html, useState, Button, Change, MONTHS, Title, Years, count, levelClass, money, signed, span, yearAt } from './parts.js';
@@ -31,11 +32,13 @@ const Show = ({ app, r, year, rows, compared }) => {
   const st = app.state, i = st.levels.findIndex((l) => l.id === r.level), also = alsoCalled(st, r.key, r.name);
   // a new name this year and an old one that didn't return can be the same show, renamed
   const fresh = r.status === 'new' || r.status === 'back', pairs = !fresh && r.status !== 'gone' ? [] : rows.filter((x) => (fresh ? x.status === 'gone' || x.status === 'later' : x.status === 'new' || x.status === 'back')).sort((a, b) => Math.abs(a.month - r.month) - Math.abs(b.month - r.month) || (a.name < b.name ? -1 : 1));
-  const join = (e) => { const to = e.target.value; e.target.value = ''; if (to) app.change((s) => (fresh ? joinShows(s, to, r.key) : joinShows(s, r.key, to))); };
+  const join = (to) => app.change((s) => (fresh ? joinShows(s, to, r.key) : joinShows(s, r.key, to)));
+  const maybe = pairs.map((x) => ({ ...x, a: alike(x.name, r.name) })).filter((x) => x.a >= 0.6 && Math.abs(x.month - r.month) < 2).sort((a, b) => b.a - a.a)[0];
   return html`<tr class="show-row">
     <th scope="row"><span class="strong">${r.name}</span>${r.dates > 1 && html`<span class="muted small"> ${r.dates} dates</span>`}
       ${also.map((a) => html`<div class="muted small" key=${a.key}>Also called ${a.name} <${Button} kind="link" aria-label=${`Split ${a.name} off again`} onClick=${() => app.change((s) => unjoin(s, a.key))}>Split<//></div>`)}
-      ${pairs.length > 0 && html`<div><select class="same" aria-label=${`Same show as ${r.name}`} onChange=${join}><option value="">Same show as…</option>${pairs.map((p) => html`<option key=${p.key} value=${p.key}>${p.name}</option>`)}</select></div>`}</th>
+      ${maybe && html`<div class="maybe"><span class="small">${fresh ? `Was it ${maybe.name} in ${year - 1}?` : `Is it ${maybe.name} now?`}</span> <${Button} kind="slim" aria-label=${`Yes, same show: ${maybe.name}`} onClick=${() => join(maybe.key)}>Yes, same show<//></div>`}
+      ${pairs.length > 0 && html`<div><select class="same" aria-label=${`Same show as ${r.name}`} onChange=${(e) => { const to = e.target.value; e.target.value = ''; if (to) join(to); }}><option value="">Same show as…</option>${pairs.map((p) => html`<option key=${p.key} value=${p.key}>${p.name}</option>`)}</select></div>`}</th>
     <td data-label="Level">${i >= 0 ? html`<span class=${'badge ' + levelClass(i, st.levels.length).replace('level', 'solid')}>${st.levels[i].name}</span>` : '–'}</td>
     <td data-label="Month">${MONTHS[r.month]}</td>
     ${compared && html`<td class="r num" data-label=${year - 1}>${r.before ? money(r.before) : '–'}</td>`}
