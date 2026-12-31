@@ -70,9 +70,17 @@ run('stores', {
   'Held changes: each tab holds its own, newest first, and letting go of one leaves the other': async ({ browser, site }) => {
     const page = await open(browser, site.url);
     assert.deepEqual(await say(page, async () => {
-      const { heldCopy } = await import('/src/store-device.js'), a = heldCopy(), b = heldCopy(), wait = () => new Promise((r) => setTimeout(r, 5)), names = async () => (await a.list()).map((h) => [h.state.n, h.mark, h.kind]);
-      await a.put({ n: 'a' }, 1, 'drive'); await wait(); await b.put({ n: 'b' }, 2, 'device'); const both = await names(); await b.clear(); const one = await names(); await heldCopy().drop((await a.list())[0]);
+      const { heldCopy } = await import('/src/store-device.js'), { emptyState } = await import('/src/state.js'), at = (rate) => ({ ...emptyState(), rate }), a = heldCopy(), b = heldCopy(), wait = () => new Promise((r) => setTimeout(r, 5)), names = async () => (await a.list()).map((h) => [h.state.rate, h.mark, h.kind]);
+      await a.put(at(11), 1, 'drive'); await wait(); await b.put(at(22), 2, 'device'); const both = await names(); await b.clear(); const one = await names(); await heldCopy().drop((await a.list())[0]);
       return [both, one, await names()];
-    }), [[['b', 2, 'device'], ['a', 1, 'drive']], [['a', 1, 'drive']], []]);
+    }), [[[22, 2, 'device'], [11, 1, 'drive']], [[11, 1, 'drive']], []]);
+  },
+  'Held changes: a damaged one is stepped over and left where it is, and an older page\'s opens': async ({ browser, site }) => {
+    const page = await open(browser, site.url);
+    assert.deepEqual(await say(page, async () => {
+      const { heldCopy } = await import('/src/store-device.js'), { emptyState } = await import('/src/state.js'), a = heldCopy(), b = heldCopy(), { divisions, ...old } = { ...emptyState(), rate: 33 };
+      await a.put(old, 1, 'device'); await b.put({ events: 5 }, 2, 'device'); const got = (await a.list()).map((h) => [h.state.rate, h.state.divisions.length]);
+      const db = await new Promise((ok) => { const r = indexedDB.open('my-event-analyzer', 1); r.onsuccess = () => ok(r.result); }), kept = await new Promise((ok) => { const r = db.transaction('kept').objectStore('kept').getAllKeys(); r.onsuccess = () => ok(r.result.length); }); db.close(); return [got, kept];
+    }), [[[33, 1]], 2]);
   },
 });
