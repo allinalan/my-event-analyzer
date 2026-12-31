@@ -19,7 +19,7 @@ Object.assign(checks, {
     for (const width of [1280, 375]) {
       const page = await open(browser, site.url, { width }); await page.getByRole('link', { name: 'Privacy' }).click(); await page.getByRole('heading', { level: 1, name: 'What this keeps, and where' }).waitFor();
       const text = await page.textContent('body'); for (const say of ['Alan never gets your numbers', 'My Event Analyzer.json', 'only the file it made', 'myaccount.google.com/connections', 'A free gift from Alan Hernandez. Not made by Vector Marketing or CUTCO.']) assert.ok(text.includes(say), say);
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); assert.equal(await page.locator('script').count(), 0); await page.getByRole('link', { name: 'Back to the analyzer' }).click(); await page.getByRole('button', { name: 'Start my copy' }).waitFor(); assert.deepEqual(page.problems, []);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); assert.equal(await page.locator('script').count(), 0); assert.equal(await page.getByRole('link', { name: 'support@allinautomation.com' }).getAttribute('href'), 'mailto:support@allinautomation.com'); await page.getByRole('link', { name: 'Back to the analyzer' }).click(); await page.getByRole('button', { name: 'Start my copy' }).waitFor(); assert.deepEqual(page.problems, []);
     }
   },
 });

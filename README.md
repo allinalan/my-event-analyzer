@@ -3,6 +3,8 @@
 A free site for events coordinators. Drop in VectorConnect's Event Sales export, tap through about ten shows, and every
 season stays saved in your own Google Drive (or on your own computer).
 
+Open it at https://analyzer.allinautomation.com
+
 - **Nobody else sees your numbers.** There is no server. The page can only talk to Google, and only to files it made itself.
 - **No AI, no visitor counter, nothing to install.**
 - It never signs in to VectorConnect. You export the file yourself.
