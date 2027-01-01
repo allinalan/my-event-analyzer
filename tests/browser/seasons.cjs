@@ -20,6 +20,12 @@ async function opened({ browser, site }, { day = '2026-12-30', width = 1280, at 
   const page = await open(browser, null, { width }); await page.clock.setFixedTime(new Date(day + 'T12:00:00Z')); await page.goto(site.url);
   await page.getByLabel('Open a backup file').setInputFiles(await backup(await years())); await head(page, 'My seasons'); if (at !== 'seasons') await go(page, at); return page;
 }
+/** The same, with other files in it, or something changed about it. */
+async function only1({ browser, site }, files, change) {
+  const page = await open(browser, null, { width: 1280 }); await page.clock.setFixedTime(new Date('2026-12-30T12:00:00Z')); await page.goto(site.url); await page.getByLabel('Open a backup file').setInputFiles(await backup(files, change)); await head(page, 'My seasons'); return page;
+}
+/** Nothing is broken on any review screen, and each one still has its title. */
+const stands = async (page, why) => { for (const at of ['season/2026', 'shows/2026', 'campaigns/2026', 'report/2026', 'seasons']) { await go(page, at); await page.waitForTimeout(80); assert.deepEqual(page.problems, [], `${why}, ${at}`); assert.equal(await page.getByRole('heading', { level: 1 }).count(), 1, `${why}, ${at}`); } };
 const numbers = (page, fn, ...a) => page.evaluate(async ([fn, a]) => { const N = await import('/src/numbers.js'), { deviceStore } = await import('/src/store-device.js'); return N[fn]((await deviceStore().open()).state, ...a); }, [fn, a]);
 
 run('seasons', {
@@ -127,6 +133,20 @@ run('seasons', {
   },
   'an address that does not exist, or a year that is not here, still lands somewhere': async (t) => {
     const page = await opened(t, { at: 'season/1999' }); await review(page, 2026); await go(page, 'shows/2026/no%20such%20show'); await head(page, 'By event'); await go(page, 'shows/2026/%zz'); await head(page, 'By event'); await go(page, 'nonsense'); await head(page, 'My seasons'); assert.deepEqual(page.problems, []);
+  },
+  'with the only file taken out, Back and every other screen still land somewhere': async (t) => {
+    const page = await only1(t, (await years()).slice(2)); await go(page, 'season/2026'); await review(page, 2026); await go(page, 'add'); await head(page, /Your files|Add your events/);
+    await press(page, 'Remove 2026'); await press(page, 'Take it out'); await head(page, 'Add your events'); await page.goBack(); await page.waitForFunction(() => location.hash === '#season/2026'); await page.waitForTimeout(150); assert.deepEqual(page.problems, []); await head(page, 'Add your events');
+    for (const at of ['shows/2026', 'campaigns/2026', 'report/2026', 'new/2026', 'levels', 'quiz', 'review', 'sorted', 'seasons', 'rules', 'season/2026']) { await go(page, at); await page.waitForTimeout(80); assert.deepEqual(page.problems, [], at); assert.equal(await page.getByRole('heading', { level: 1 }).count(), 1, at); }
+    await head(page, 'Add your events');
+  },
+  'a division with no file yet can be looked at, and left again': async (t) => {
+    const { addDivision } = await import('../../src/state.js'), page = await only1(t, (await years()).slice(2), (s) => addDivision(s, 'Lakes')); await go(page, 'season/2026'); await review(page, 2026); await page.getByRole('button', { name: 'Lakes', exact: true }).click(); await page.waitForTimeout(100); await stands(page, 'Lakes'); await go(page, 'season/2026'); await head(page, 'Nothing to show here'); await sees(page, 'This division has no file yet.'); await page.getByRole('button', { name: 'All 2', exact: true }).click(); await review(page, 2026);
+  },
+  'only industry events, and none of them counted: it says so, and they can be put back': async (t) => {
+    const { keyOf } = await import('../../src/shows.js'), { setShow } = await import('../../src/state.js'), page = await only1(t, (await years()).slice(2), (s) => Object.values(s.events).reduce((x, e) => setShow(x, keyOf(x, e), 'industry', 'you'), s)); await go(page, 'season/2026'); await review(page, 2026);
+    await page.getByRole('button', { name: 'None', exact: true }).click(); await page.waitForTimeout(100); await stands(page, 'None'); await go(page, 'season/2026'); await head(page, 'Nothing to show here'); await page.getByRole('button', { name: 'Some', exact: true }).click(); await page.getByRole('button', { name: 'Pick which ones', exact: true }).click(); await head(page, 'By event'); await page.getByRole('checkbox', { name: /Elm Grove Home Show/ }).first().check(); await go(page, 'season/2026'); await review(page, 2026); await stands(page, 'Some');
+    await go(page, 'season/2026'); await page.getByRole('button', { name: 'All', exact: true }).click(); await review(page, 2026);
   },
   'the printed report is one page, with the season on it and none of the buttons': async (t) => {
     const page = await opened(t, { at: 'season/2026' }); await page.getByRole('link', { name: 'Print a season report' }).click(); await head(page, 'Season report'); await page.evaluate(() => { window.print = () => { window.printed = true; }; }); await press(page, 'Print it'); assert.equal(await page.evaluate(() => window.printed), true);

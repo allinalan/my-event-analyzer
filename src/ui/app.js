@@ -2,11 +2,12 @@
 import { GOOGLE_CLIENT_ID } from '../config.js';
 import { makeSaver, openSaved } from '../save.js';
 import { seasonYears } from '../numbers.js';
+import { industrySum } from '../review.js';
 import { emptyState, only, view, parseState } from '../state.js';
 import { levelOf, showList } from '../shows.js';
 import { deviceStore, heldCopy } from '../store-device.js';
 import { driveStore } from '../store-drive.js';
-import { html, render, Button, Footer, Header, Notice, Tick, count, today } from './parts.js';
+import { html, render, Button, Divisions, Footer, Header, Notice, Tick, Title, count, today, yearAt, yearsOf } from './parts.js';
 import { Start } from './start.js';
 import { Add } from './files.js';
 import { WhichDivision } from './divisions.js';
@@ -175,9 +176,21 @@ const Unfinished = ({ app }) => {
   return bare > 0 && html`<${Notice} title=${`${count(bare, 'show')} ${bare === 1 ? 'has' : 'have'} no level yet`} text="Everything else is where you left it."><${Button} kind="primary" onClick=${() => app.go(app.firstScreen())}>Sort ${bare === 1 ? 'it' : 'them'}<//><//>`;
 };
 
+/** Files were added, but none of what's in them is counted here: a division with no file yet, or only industry events with those left out. */
+const Nothing = ({ app }) => html`<main><${Divisions} app=${app} /><${Title} lead=${industrySum(app.whole(), yearAt(app)) ? 'Everything here is an industry event, and those aren\'t counted right now.' : 'This division has no file yet.'} end=${html`<a class="btn primary" href="#add">Add new file</a>`}>Nothing to show here<//></main>`;
+
+/** The screen in the address, unless there is nothing to put on it. */
+function screenFor(app) {
+  const at = app.at[0], Screen = SCREENS[at] || Seasons;
+  if (!['season', 'shows', 'campaigns', 'report', 'new'].includes(at)) return Screen;
+  if (!yearsOf(app.state).length) return Add;
+  // By event still lists the industry events, to pick from
+  return at === 'new' || yearsOf(app.look()).length || (at === 'shows' && industrySum(app.whole(), yearAt(app))) ? Screen : Nothing;
+}
+
 const App = ({ app }) => {
   if (!app.state) return html`<${Start} app=${app} />`;
-  const Screen = SCREENS[app.at[0]] || Seasons;
+  const Screen = screenFor(app);
   return html`<${Header} app=${app} end=${html`<${Status} app=${app} />`} />
     <${Asking} app=${app} /><${Unfinished} app=${app} />
     ${app.problem && html`<div class="ask"><p class="card warn" role="alert">${app.problem}</p></div>`}

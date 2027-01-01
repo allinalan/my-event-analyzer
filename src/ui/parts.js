@@ -36,7 +36,7 @@ export const yearsOf = (state) => seasonYears(state).filter((y) => Object.values
 /** The season to open first: the newest with a month behind it. In January that is last year, not the one that just began. */
 export const leadOf = (state) => { const all = yearsOf(state); return all.find((y) => closed(state, y) > 0) ?? all[0]; };
 /** The season the address asks for, or the one to open first. state: what is being looked at, which can be one division. */
-export const yearAt = (app, state = app.look()) => { const asked = Number(app.at[1]); return yearsOf(state).includes(asked) ? asked : leadOf(state); };
+export const yearAt = (app, state = yearsOf(app.look()).length ? app.look() : app.whole()) => { const asked = Number(app.at[1]); return yearsOf(state).includes(asked) ? asked : leadOf(state); };
 /** One tap to another season, on the same screen. */
 export const Years = ({ app, year }) => html`<nav class="seg" aria-label="Season">${yearsOf(app.look()).map((y) => html`<a key=${y} href=${`#${app.at[0]}/${y}`} aria-current=${y === year ? 'page' : null}>${y}</a>`)}</nav>`;
 /** What a division is called, or its number until it has a name. */
