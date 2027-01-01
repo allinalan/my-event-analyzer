@@ -1,16 +1,19 @@
-// Rules by name, the levels themselves, and every show with its level.
+// Files & settings, the other half: the tiers themselves, which one every show is in, the rules by name, and which industry events count.
 import { MOST_LEVELS, FEWEST_LEVELS, addLevel, addRule, emptyState, removeLevel, removeRule, renameLevel, setShow } from '../state.js';
 import { GROUPS, everyShow, kindOf, levelOf, matches, namesOf, ruleFor } from '../shows.js';
 import { fiveMore, keepQuiz, startQuiz } from '../quiz.js';
-import { html, useState, Button, Few, LevelPicker, NOT_SHOWS, OUT, Row, Title, Typed, about, count, whose } from './parts.js';
+import { industrySum } from '../review.js';
+import { html, useState, Button, Few, IndustryChoice, LevelPicker, NOT_SHOWS, OUT, Row, Settings, Typed, about, count, whose, yearAt } from './parts.js';
 
 const has = (word) => `“${word}” in the name`;
 
 export const Rules = ({ app }) => html`<main>
-  <${Title} lead="Set once. Every file you add follows them.">My rules<//>
-  <div class="grid two"><${ByName} app=${app} /><${YourLevels} app=${app} /></div>
+  <${Settings} app=${app} />
   <${Remembered} app=${app} />
+  <div class="grid two"><div class="stack wide-gap"><${YourLevels} app=${app} /><${WhatCounts} app=${app} /></div><${ByName} app=${app} /></div>
 </main>`;
+/** The same choice as at the top of every review page, for someone who looks for it here. */
+const WhatCounts = ({ app }) => industrySum(app.whole(), yearAt(app)) && html`<section class="card stack"><h2>Industry events</h2><${IndustryChoice} app=${app} /></section>`;
 
 const ByName = ({ app }) => {
   const st = app.state, [word, setWord] = useState(''), [to, setTo] = useState(st.levels[0].id), [empty, setEmpty] = useState(false);
@@ -29,7 +32,7 @@ const ByName = ({ app }) => {
 const YourLevels = ({ app }) => {
   const st = app.state, [adding, setAdding] = useState(null), [problem, setProblem] = useState(null), shows = everyShow(st), n = st.levels.length;
   const holds = (id) => shows.filter((s) => levelOf(st, s.key)?.level === id).length, bare = shows.length > 0 ? st.levels.filter((l) => !holds(l.id)) : [];
-  const taken = (name, id) => { const is = st.levels.some((l) => l.id !== id && l.name.toLowerCase() === name.trim().toLowerCase()); setProblem(is ? `You already have a level called ${name.trim()}.` : null); return is; };
+  const taken = (name, id) => { const is = st.levels.some((l) => l.id !== id && l.name.toLowerCase() === name.trim().toLowerCase()); setProblem(is ? `You already have a tier called ${name.trim()}.` : null); return is; };
   const rename = (l) => (to) => { if (to.trim() && to.trim() !== l.name && !taken(to, l.id)) app.change((s) => renameLevel(s, l.id, to)); };
   const remove = async (l, i) => {
     const has = holds(l.id), below = (st.levels[i + 1] ?? st.levels[i - 1]).name;
@@ -37,11 +40,11 @@ const YourLevels = ({ app }) => {
   };
   const add = () => { if (!adding.trim() || taken(adding)) return; app.change((s) => addLevel(s, adding)); setAdding(null); };
   const few = () => { app.change((s) => ({ ...s, quiz: keepQuiz(fiveMore(startQuiz(s))) })); app.go('quiz'); };
-  return html`<section class="card stack"><div><h2>Your levels</h2><p class="muted">Rename one and every season follows.</p></div>
-    ${st.levels.map((l, i) => html`<div class="name-row" key=${l.id}><div><${Typed} aria-label=${`Name for level ${i + 1}`} maxlength="24" value=${l.name} onKeep=${rename(l)} />
+  return html`<section class="card stack"><div><h2>Your tiers</h2><p class="muted">Rename one and every season follows.</p></div>
+    ${st.levels.map((l, i) => html`<div class="name-row" key=${l.id}><div><${Typed} aria-label=${`Name for tier ${i + 1}`} maxlength="24" value=${l.name} onKeep=${rename(l)} />
       ${n > FEWEST_LEVELS && html`<${Button} aria-label=${`Remove ${l.name}`} onClick=${() => remove(l, i)}>Remove<//>`}</div></div>`)}
-    ${adding !== null ? html`<div class="name-row"><div><input type="text" class="field" aria-label="Name for the new level" placeholder="Type a name" maxlength="24" value=${adding} onInput=${(e) => { setAdding(e.target.value); setProblem(null); }} onKeyDown=${(e) => { if (e.key === 'Enter') add(); }} /><${Button} kind="primary" onClick=${add}>Add it<//></div></div>`
-      : n < MOST_LEVELS && html`<div><${Button} onClick=${() => setAdding('')}>Add a level<//></div>`}
+    ${adding !== null ? html`<div class="name-row"><div><input type="text" class="field" aria-label="Name for the new tier" placeholder="Type a name" maxlength="24" value=${adding} onInput=${(e) => { setAdding(e.target.value); setProblem(null); }} onKeyDown=${(e) => { if (e.key === 'Enter') add(); }} /><${Button} kind="primary" onClick=${add}>Add it<//></div></div>`
+      : n < MOST_LEVELS && html`<div><${Button} onClick=${() => setAdding('')}>Add a tier<//></div>`}
     ${problem && html`<p class="small down wrap" role="alert">${problem}</p>`}
     ${bare.length > 0 && html`<div class="note split mid"><span>Nothing is in ${bare.map((l) => l.name).join(' or ')} yet.</span><${Button} kind="slim" onClick=${few}>Ask me a few<//></div>`}
   </section>`;
@@ -55,8 +58,8 @@ const Remembered = ({ app }) => {
   const why = (key, at) => (at?.by === 'you' ? 'You picked it' : at?.by === 'rule' ? `Rule: ${has(ruleFor(st, key).word)}` : 'Our guess');
   const line = (s) => {
     const at = levelOf(st, s.key), more = GROUPS.includes(at?.level) && at.level !== 'industry' ? [OUT[0], NOT_SHOWS.find((g) => g.id === at.level)] : OUT;
-    return html`<${Row} key=${s.key} name=${s.name} sub=${[whose(st, s.key), about(s), why(s.key, at)].filter(Boolean).join(' · ')}><${LevelPicker} levels=${st.levels} more=${more} value=${at?.level} label=${`Level for ${s.name}`} onPick=${(id) => { setTouched([...touched, s.key]); app.change((x) => setShow(x, s.key, id, 'you')); }} /><//>`;
+    return html`<${Row} key=${s.key} name=${s.name} sub=${[whose(st, s.key), about(s), why(s.key, at)].filter(Boolean).join(' · ')}><${LevelPicker} levels=${st.levels} more=${more} value=${at?.level} label=${`Tier for ${s.name}`} onPick=${(id) => { setTouched([...touched, s.key]); app.change((x) => setShow(x, s.key, id, 'you')); }} /><//>`;
   };
-  return html`<section class="card list"><div class="split mid finder"><div><h2>Shows we remember</h2></div><input type="search" class="field find" aria-label="Find a show" placeholder="Find a show" value=${find} onInput=${(e) => setFind(e.target.value)} /></div>
+  return html`<section class="card list"><div class="split mid finder"><div><h2>Which tier is each show in?</h2><p class="muted small">Tap the right one. Every season follows, and we remember it.</p></div><input type="search" class="field find" aria-label="Find a show" placeholder="Find a show" value=${find} onInput=${(e) => setFind(e.target.value)} /></div>
     <${Few} key=${q} all=${list} first=${12} draw=${line} />${!list.length && html`<p class="muted none">No show matches that.</p>`}</section>`;
 };

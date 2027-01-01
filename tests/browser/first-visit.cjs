@@ -20,7 +20,7 @@ for (const width of [1280, 375]) checks[`from two dropped files to a sorted seas
   await press(page, 'Sort my shows'); await head(page, 'What do you call your shows?'); await at('levels'); await press(page, 'Next');
   await sees(page, 'Show 1 of 10'); await sees(page, 'Your biggest show.'); await at('quiz');
   for (let i = 1; i <= 10; i++) { await sees(page, `Show ${i} of 10`); if (i === 2) await sees(page, 'One answer covers all 24 dates.'); assert.equal(await page.evaluate(() => scrollY), 0); await tap(page); }
-  await head(page, 'We sorted the other 15 shows'); await at('review'); await sees(page, 'Learned from your 10 answers. Tap any level to change it.');
+  await head(page, 'We sorted the other 15 shows'); await at('review'); await sees(page, 'Learned from your 10 answers. Tap any tier to change it.');
   const row = page.locator('.row').first(), who = await row.locator('.strong').textContent(); await row.getByRole('button', { name: 'Traditional' }).click(); assert.equal(await row.getByRole('button', { name: 'Traditional' }).getAttribute('aria-pressed'), 'true');
   await press(page, 'Looks right'); await head(page, 'All 76 events are sorted'); await at('sorted'); await sees(page, 'Service events');
   const kept = await page.evaluate(async () => { const { deviceStore } = await import('/src/store-device.js'); return (await deviceStore().open()).state; });
@@ -44,7 +44,7 @@ Object.assign(checks, {
     const page = await atAdd(t); await drop(page, [await yearOf(2026), '2026-12-30']); await press(page, 'Sort my shows'); await press(page, 'Next'); let last; for (let i = 1; i <= 10; i++) { await sees(page, `Show ${i} of 10`); last = await name(page); await tap(page); }
     await head(page, /We sorted the other/); await press(page, 'Back'); await sees(page, 'Show 10 of 10'); assert.equal(await name(page), last); await press(page, 'Traditional'); await head(page, /We sorted the other/); await page.goBack(); await page.waitForTimeout(100); if (await page.getByText('Show 10 of 10').count()) await page.goBack(); await head(page, 'What do you call your shows?');
   },
-  'levels changed in the review are kept when it asks five more': async (t) => {
+  'tiers changed in the review are kept when it asks five more': async (t) => {
     const page = await atAdd(t); await drop(page, [await yearOf(2026), '2026-12-30']); await press(page, 'Sort my shows'); await press(page, 'Next'); for (let i = 1; i <= 10; i++) { await sees(page, `Show ${i} of 10`); await tap(page); }
     await head(page, /We sorted the other/); const row = page.locator('.row').first(), who = await row.locator('.strong').textContent(); await row.getByRole('button', { name: 'Elite' }).click(); await press(page, 'Ask me 5 more'); const asked = []; for (let i = 11; i <= 15; i++) { await sees(page, `Show ${i} of 15`); asked.push(await name(page)); await press(page, 'Traditional'); } await head(page, /We sorted the other/); assert.ok(!asked.includes(who));
     await press(page, 'Looks right'); await head(page, /events are sorted/); const kept = await page.evaluate(async () => { const { deviceStore } = await import('/src/store-device.js'); return (await deviceStore().open()).state.shows; }); assert.deepEqual(kept[who.toLowerCase()], { level: 'l1', by: 'you' }); for (const a of asked) assert.deepEqual(kept[a.toLowerCase()], { level: 'l3', by: 'you' });
@@ -93,9 +93,9 @@ Object.assign(checks, {
     const page = await atAdd(t); await drop(page, [await yearOf(2026), '2026-12-30']); await press(page, 'Sort my shows'); await press(page, 'Next');
     for (let i = 1; i <= 10; i++) { await sees(page, `Show ${i} of 10`); await page.waitForFunction(() => document.activeElement?.tagName === 'H1'); await page.keyboard.press('Tab'); assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Elite'); await page.keyboard.press('Enter'); } await head(page, /We sorted the other/);
   },
-  'level names: a blank or a repeat is refused, sets fill in, levels can be added and removed': async (t) => {
-    const page = await atAdd(t); await drop(page, [await yearOf(2026), '2026-12-30']); await press(page, 'Sort my shows'); await press(page, 'Add a level'); await press(page, 'Next'); await sees(page, 'Give every level a name, or remove it.');
-    await page.getByLabel('Name for level 3').fill('Key'); await press(page, 'Next'); await sees(page, 'Two levels have the same name.'); await page.getByRole('button', { name: 'Top Crown, Crown, Key, Local' }).click(); await press(page, 'Next'); await sees(page, 'Show 1 of 15'); await page.getByRole('button', { name: 'Top Crown', exact: true }).waitFor();
+  'tier names: a blank or a repeat is refused, sets fill in, tiers can be added and removed': async (t) => {
+    const page = await atAdd(t); await drop(page, [await yearOf(2026), '2026-12-30']); await press(page, 'Sort my shows'); await press(page, 'Add a tier'); await press(page, 'Next'); await sees(page, 'Give every tier a name, or remove it.');
+    await page.getByLabel('Name for tier 3').fill('Key'); await press(page, 'Next'); await sees(page, 'Two tiers have the same name.'); await page.getByRole('button', { name: 'Top Crown, Crown, Key, Local' }).click(); await press(page, 'Next'); await sees(page, 'Show 1 of 15'); await page.getByRole('button', { name: 'Top Crown', exact: true }).waitFor();
   },
   'only service events: nothing to ask, straight to sorted': async (t) => {
     const [{ ev }] = [await import('../made-up.js')], page = await atAdd(t); await drop(page, [[ev('1', 'Sharpening Service Event', '2026-02-02', 100), ev('2', 'Service Day', '2026-03-02', 200)], '2026-12-30']); await press(page, 'Sort my shows'); await head(page, 'All 2 events are sorted'); assert.deepEqual(page.problems, []);

@@ -14,6 +14,8 @@ lands on `main` is live within minutes.** Pull before you start, and run every t
 - Saving goes to the browser first, then to Drive. A change is never lost. If another
   device changed the file in between, it asks before it writes anything.
 - Keep the footer: "A free gift from Alan Hernandez. Not made by Vector Marketing or CUTCO." No logos of either.
+- All In Automation's name and mark stay at the top of every screen and of the printed report (`Brand` in `src/ui/parts.js`).
+- Screens say "tier". The code and the saved file still say `level`: leave those, or old copies stop opening.
 - Don't change the address or delete the `CNAME` file: everyone would have to sign in again, or bring their numbers back from a backup file.
 - Plain words on every screen. It has to work for the least technical coordinator, on a phone too.
 

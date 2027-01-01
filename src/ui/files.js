@@ -77,7 +77,7 @@ export const Add = ({ app }) => {
   const drop = (e) => { e.preventDefault(); setOver(false); const files = [...e.dataTransfer.files]; if (files.length) read(files); };
   const remove = async (y, div) => {
     const n = Object.values(app.state.events).filter((e) => e.year === y && divOf(e) === div).length;
-    if (!await app.confirm({ title: `Take ${many ? `${divName(app.state, div)} ` : ''}${y} out?`, text: `Its ${count(n, 'event')} and booth costs go. Your levels stay, and you can drop the file in again.`, yes: 'Take it out', no: 'Keep it' })) return;
+    if (!await app.confirm({ title: `Take ${many ? `${divName(app.state, div)} ` : ''}${y} out?`, text: `Its ${count(n, 'event')} and booth costs go. Your tiers stay, and you can drop the file in again.`, yes: 'Take it out', no: 'Keep it' })) return;
     app.change((s) => removeSeason(s, y, div)); setNotes([]);
   };
   // the first time every show gets sorted; after that only what's new

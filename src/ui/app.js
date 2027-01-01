@@ -7,7 +7,7 @@ import { emptyState, only, view, parseState } from '../state.js';
 import { levelOf, showList } from '../shows.js';
 import { deviceStore, heldCopy } from '../store-device.js';
 import { driveStore } from '../store-drive.js';
-import { html, render, Button, Divisions, Footer, Header, Notice, Tick, Title, count, today, yearAt, yearsOf } from './parts.js';
+import { html, render, Button, Footer, Header, Nav, Notice, Scope, Tick, Title, count, leadOf, today, yearAt, yearsOf } from './parts.js';
 import { Start } from './start.js';
 import { Add } from './files.js';
 import { WhichDivision } from './divisions.js';
@@ -17,12 +17,13 @@ import { Sorted } from './sorted.js';
 import { Seasons } from './seasons.js';
 import { Overview } from './overview.js';
 import { ByEvent } from './byevent.js';
+import { Tiers } from './tiers.js';
 import { Campaigns } from './campaigns.js';
 import { Rules } from './rules.js';
 import { NewYear } from './newyear.js';
 import { Report } from './report.js';
 
-const SCREENS = { add: Add, levels: Levels, quiz: Quiz, review: Review, sorted: Sorted, seasons: Seasons, season: Overview, shows: ByEvent, campaigns: Campaigns, rules: Rules, new: NewYear, report: Report };
+const SCREENS = { add: Add, levels: Levels, quiz: Quiz, review: Review, sorted: Sorted, seasons: Seasons, season: Overview, tiers: Tiers, shows: ByEvent, campaigns: Campaigns, rules: Rules, new: NewYear, report: Report };
 const remember = { get: () => { try { return localStorage.getItem('where'); } catch { return null; } }, set: (v) => { try { localStorage.setItem('where', v); } catch { /* it will ask again next time */ } } };
 const holds = (s) => { const y = seasonYears(s).length; return `${s.divisions.length > 1 ? `${count(s.divisions.length, 'division')}, ` : ''}${count(y, 'season')}, ${count(Object.keys(s.events).length, 'event')}`; };
 
@@ -61,8 +62,8 @@ function makeApp(draw) {
       // a tap on a division in the Overview's table is a step Back can undo
       if (app.at[0] === 'season') { if (app.at[2]) app.div = app.at[2]; else if (was[0] === 'season' && was[2] && was[1] === app.at[1]) app.div = null; }
       draw();
-      // one show after another on By event: the list stays where it is
-      if (app.at[0] === 'shows' && was[0] === 'shows' && was[1] === app.at[1]) return;
+      // one show after another on Events, or one tier after another: the page stays where it is
+      if (['shows', 'tiers'].includes(app.at[0]) && was[0] === app.at[0] && was[1] === app.at[1]) return;
       scrollTo(0, 0);
       document.querySelector('main h1')?.focus({ preventScroll: true });
     },
@@ -89,10 +90,10 @@ function makeApp(draw) {
       if (app.left) return 'seasons';
       if (!Object.keys(app.state.events).length) return 'add';
       if (app.state.quiz) return 'quiz';
-      if (app.sorted()) return 'seasons';
+      if (app.sorted()) return `season/${leadOf(app.state)}`;
       return app.begun() ? `new/${Math.max(...seasonYears(app.state))}` : 'levels';
     },
-    /** Has every show a level? */
+    /** Has every show a tier? */
     sorted: () => showList(app.state).every((s) => levelOf(app.state, s.key)),
     /** Has the first quiz been finished, or was there nothing to ask? */
     begun: () => Object.keys(app.state.shows).length > 0 || app.sorted(),
@@ -148,7 +149,9 @@ function makeApp(draw) {
 const Status = ({ app }) => {
   const place = app.store.kind === 'drive' ? 'to your Google Drive' : 'on this computer';
   if (app.status === 'saving') return html`<span class="status" role="status">Saving…</span>`;
-  if (app.status === 'saved') return html`<span class="status" role="status"><${Tick} /><span>Saved<span class="place"> ${place}</span></span></span>`;
+  // kept in this browser only: a quiet way to the backup button, until the backup is as new as what's here
+  const due = app.store.kind === 'device' && app.backupDue && app.at[0] !== 'seasons' && yearsOf(app.state).length > 0;
+  if (app.status === 'saved') return html`<span class=${due ? 'status due' : 'status'} role="status"><${Tick} /><span class="said">Saved<span class="place"> ${place}</span></span></span>${due && html`<a class="keep" href="#seasons">Keep a backup</a>`}`;
   if (app.status === 'tap') return html`<${Button} kind="primary slim" onClick=${app.tapToSave}>Save to Google Drive<//>`;
   if (app.status === 'offline') return html`<span class="status" role="status"><span>Not saved yet</span><${Button} kind="slim" onClick=${app.tryAgain}>Try again<//></span>`;
   return null;
@@ -166,32 +169,32 @@ const Asking = ({ app }) => {
   return app.statusSay && app.status === 'offline' ? html`<${Notice} title="Not saved yet" text=${app.statusSay} />` : null;
 };
 
-/** Shows without a level, or a quiz left halfway: said on every other screen, with the way back to it. */
+/** Shows without a tier, or a quiz left halfway: said on every other screen, with the way back to it. */
 const SORTING = ['add', 'levels', 'quiz', 'review', 'sorted', 'new'];
 const Unfinished = ({ app }) => {
   if (app.left || app.ask || app.status === 'asks' || SORTING.includes(app.at[0])) return null;
   const s = app.state, bare = showList(s).filter((x) => !levelOf(s, x.key)).length;
   if (s.quiz) return html`<${Notice} title="You stopped in the middle of sorting" text="Your answers so far are kept.">
     <${Button} kind="primary" onClick=${() => app.go('quiz')}>Keep going<//>${!bare && html`<${Button} onClick=${() => app.change((x) => ({ ...x, quiz: null }))}>Leave it<//>`}<//>`;
-  return bare > 0 && html`<${Notice} title=${`${count(bare, 'show')} ${bare === 1 ? 'has' : 'have'} no level yet`} text="Everything else is where you left it."><${Button} kind="primary" onClick=${() => app.go(app.firstScreen())}>Sort ${bare === 1 ? 'it' : 'them'}<//><//>`;
+  return bare > 0 && html`<${Notice} title=${`${count(bare, 'show')} ${bare === 1 ? 'has' : 'have'} no tier yet`} text="Everything else is where you left it."><${Button} kind="primary" onClick=${() => app.go(app.firstScreen())}>Sort ${bare === 1 ? 'it' : 'them'}<//><//>`;
 };
 
 /** Files were added, but none of what's in them is counted here: a division with no file yet, or only industry events with those left out. */
-const Nothing = ({ app }) => html`<main><${Divisions} app=${app} /><${Title} lead=${industrySum(app.whole(), yearAt(app)) ? 'Everything here is an industry event, and those aren\'t counted right now.' : 'This division has no file yet.'} end=${html`<a class="btn primary" href="#add">Add new file</a>`}>Nothing to show here<//></main>`;
+const Nothing = ({ app }) => html`<main><${Scope} app=${app} /><${Title} lead=${industrySum(app.whole(), yearAt(app)) ? 'Everything here is an industry event, and those aren\'t counted right now.' : 'This division has no file yet.'} end=${html`<a class="btn primary" href="#add">Add new file</a>`}>Nothing to show here<//></main>`;
 
 /** The screen in the address, unless there is nothing to put on it. */
 function screenFor(app) {
-  const at = app.at[0], Screen = SCREENS[at] || Seasons;
-  if (!['season', 'shows', 'campaigns', 'report', 'new'].includes(at)) return Screen;
+  const at = app.at[0], Screen = SCREENS[at] || (yearsOf(app.look()).length ? Overview : Seasons);
+  if (!['season', 'tiers', 'shows', 'campaigns', 'report', 'new'].includes(at)) return Screen;
   if (!yearsOf(app.state).length) return Add;
-  // By event still lists the industry events, to pick from
+  // Events still lists the industry events, to pick from
   return at === 'new' || yearsOf(app.look()).length || (at === 'shows' && industrySum(app.whole(), yearAt(app))) ? Screen : Nothing;
 }
 
 const App = ({ app }) => {
   if (!app.state) return html`<${Start} app=${app} />`;
   const Screen = screenFor(app);
-  return html`<${Header} app=${app} end=${html`<${Status} app=${app} />`} />
+  return html`<${Header} app=${app} end=${html`<${Status} app=${app} />`} /><${Nav} app=${app} />
     <${Asking} app=${app} /><${Unfinished} app=${app} />
     ${app.problem && html`<div class="ask"><p class="card warn" role="alert">${app.problem}</p></div>`}
     <${Screen} app=${app} at=${app.at} key=${app.at.slice(0, 2).join('/')} />

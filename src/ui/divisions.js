@@ -40,7 +40,7 @@ export const ByDivision = ({ app, today, remove }) => {
   };
   const drop = async (id) => {
     const n = Object.values(st.events).filter((e) => divOf(e) === id).length;
-    if (await app.confirm({ title: `Remove ${divName(st, id)}?`, text: `All ${count(n, 'event')} in it go, every year, with its levels and booth costs. Your other divisions stay.`, yes: 'Remove it', no: 'Keep it' })) { setOpen(null); app.change((s) => removeDivision(s, id)); }
+    if (await app.confirm({ title: `Remove ${divName(st, id)}?`, text: `All ${count(n, 'event')} in it go, every year, with its tiers and booth costs. Your other divisions stay.`, yes: 'Remove it', no: 'Keep it' })) { setOpen(null); app.change((s) => removeDivision(s, id)); }
   };
   return html`<div class="card table"><table class="t files"><thead><tr><th scope="col">Division</th>${years.map((y) => html`<th scope="col" key=${y}>${y}</th>`)}<th></th></tr></thead>
     <tbody>${st.divisions.flatMap(({ id }) => [html`<tr key=${id}><th scope="row" class="strong">${divName(st, id)}</th>

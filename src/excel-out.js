@@ -1,4 +1,4 @@
-// The whole thing as an Excel file: a sheet for each season, then every show with its level.
+// The whole thing as an Excel file: a sheet for each season, then every show with its tier.
 import { seasonYears } from './numbers.js';
 import { worked, costOf, divOf, divOfKey, keyOf, levelOf, showList } from './shows.js';
 
@@ -18,9 +18,9 @@ export function toSheets(state) {
   const seasons = years.map((y) => {
     const list = Object.values(state.events).filter((e) => e.year === y).sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : a.name < b.name ? -1 : 1));
     const rows = list.map((e) => { const l = worked(e) ? label(keyOf(state, e)) : null; return [...which(divOf(e)), text(e.name), text(e.id.replace(/^d\d+:/, '').split('#')[0]), l === null ? null : text(l), day(e.start), day(e.end), ...PARTS.map((p) => money(e.sales[p])), number(e.orders.total)]; });
-    return { sheet: String(y), data: [[...Which, 'Event', 'Number', 'Level', 'Starts', 'Ends', 'Sales', 'Booth', 'S/C', 'F/L', 'Other', 'Orders'].map(text).map(bold), ...rows, [bold(text('Total')), ...Which.map(() => null), null, null, null, null, ...PARTS.map((p) => bold(money(sum(list, (e) => e.sales[p])))), bold(number(sum(list, (e) => e.orders.total)))]] };
+    return { sheet: String(y), data: [[...Which, 'Event', 'Number', 'Tier', 'Starts', 'Ends', 'Sales', 'Booth', 'S/C', 'F/L', 'Other', 'Orders'].map(text).map(bold), ...rows, [bold(text('Total')), ...Which.map(() => null), null, null, null, null, ...PARTS.map((p) => bold(money(sum(list, (e) => e.sales[p])))), bold(number(sum(list, (e) => e.orders.total)))]] };
   });
   const typed = years.filter((y) => Object.keys(state.costs[y] || {}).length);
   const shows = showList(state).map((s) => { const l = label(s.key); return [...which(divOfKey(s.key)), text(s.name), l === null ? null : text(l), text(HOW[levelOf(state, s.key)?.by] ?? ''), ...typed.map((y) => { const c = costOf(state, y, s.key); return c === null ? null : money(c); })]; });
-  return [...seasons, { sheet: 'Levels', data: [[...Which, 'Show', 'Level', 'How', ...typed.map((y) => `Booth cost ${y}`)].map(text).map(bold), ...shows] }];
+  return [...seasons, { sheet: 'Tiers', data: [[...Which, 'Show', 'Tier', 'How', ...typed.map((y) => `Booth cost ${y}`)].map(text).map(bold), ...shows] }];
 }

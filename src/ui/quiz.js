@@ -39,10 +39,10 @@ export const Review = ({ app }) => {
   useEffect(() => { if (!quiz.shows.length) app.go('sorted', { replace: true }); }, []);
   const ask = (q) => { keep(app, q); app.go('quiz', { replace: true }); };
   const line = (x) => html`<${Row} key=${x.key} name=${x.show.name} sub=${[whose(app.state, x.key), about(x.show)].filter(Boolean).join(' · ')}>
-    <${LevelPicker} levels=${quiz.levels} more=${OUT} value=${quiz.fixes[x.key] ?? x.level} label=${`Level for ${x.show.name}`} onPick=${(id) => keep(app, { ...quiz, fixes: { ...quiz.fixes, [x.key]: id } })} /><//>`;
+    <${LevelPicker} levels=${quiz.levels} more=${OUT} value=${quiz.fixes[x.key] ?? x.level} label=${`Tier for ${x.show.name}`} onPick=${(id) => keep(app, { ...quiz, fixes: { ...quiz.fixes, [x.key]: id } })} /><//>`;
   return html`<main>
     <div class="split big-head"><div><h1 tabindex="-1">${others ? `We sorted the other ${count(others, 'show')}` : 'You sorted every show'}</h1>
-      ${others > 0 && html`<p class="lead">${r.answered ? `Learned from your ${count(r.answered, 'answer')}.` : 'Guessed by size, since you skipped them all.'} Tap any level to change it.</p>`}</div>
+      ${others > 0 && html`<p class="lead">${r.answered ? `Learned from your ${count(r.answered, 'answer')}.` : 'Guessed by size, since you skipped them all.'} Tap any tier to change it.</p>`}</div>
       <div class="line">${quiz.steps.length > 0 && html`<${Button} kind="big quiet" onClick=${() => ask(back(quiz))}>Back<//>`}
         ${r.canMore && html`<${Button} kind="big quiet" onClick=${() => ask(fiveMore(quiz))}>Ask me 5 more<//>`}
         <${Button} kind="primary big" onClick=${() => { app.change((s) => finish(s, quiz)); app.go('sorted', { replace: true }); }}>Looks right<//></div></div>

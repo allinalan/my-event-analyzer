@@ -25,7 +25,7 @@ export const Start = ({ app }) => {
       <div class="ticks">
         <span><${Tick} />Free, with nothing to install</span>
         <span><${Tick} />Only you can see your numbers</span>
-        <span><${Tick} />No AI</span>
+        <span><${Tick} />No AI reads your numbers</span>
       </div>
     </div>
     <div class="card show stack" role="img" aria-label="An example season: sales by month, this year beside last year">

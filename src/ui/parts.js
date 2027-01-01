@@ -1,31 +1,33 @@
 // The pieces every screen shares.
+import { useLayoutEffect } from '../../vendor/preact-htm.js';
 import { html, render, useState, useEffect, useRef } from '../../vendor/preact-htm.js';
-import { closed, seasonYears } from '../numbers.js';
+import { closed, season, seasonYears } from '../numbers.js';
 import { divOfKey } from '../shows.js';
 import { countIndustry } from '../state.js';
 import { industrySum } from '../review.js';
 
 export { html, render, useState, useEffect, useRef };
 
+export const LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const money = (n) => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
 export const signed = (n) => (n < 0 ? '−$' : '+$') + Math.abs(Math.round(n)).toLocaleString('en-US');
 /** "+5.6%", or null when there is nothing to compare with. */
 export const pct = (now, before) => {
-  if (!(before > 0)) return null;
+  if (!(before > 0) || now === null) return null;
   const p = (now / before - 1) * 100;
   return (p < 0 ? '−' : '+') + Math.abs(p).toFixed(1) + '%';
 };
 export const count = (n, one, many = one + 's') => n.toLocaleString('en-US') + ' ' + (n === 1 ? one : many);
 
-const Logo = () => html`<svg width="36" height="36" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#101828" /><rect x="7" y="17" width="4" height="8" rx="1.3" fill="#E4620D" /><rect x="14" y="12" width="4" height="13" rx="1.3" fill="#E4620D" /><rect x="21" y="7" width="4" height="18" rx="1.3" fill="#E4620D" /></svg>`;
 export const Tick = () => html`<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#067647" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>`;
 
 export const Button = ({ kind = '', children, ...rest }) => html`<button type="button" class=${('btn ' + kind).trim()} ...${rest}>${children}</button>`;
 
+/** All In Automation's name and mark, with this tool's name beside it. */
+export const Brand = () => html`<span class="tile" aria-hidden="true">AI</span><span class="lockup"><strong>All In Automation</strong> <span class="product">Event Analyzer</span></span>`;
 export const Header = ({ app, end }) => html`<header class="top">
-  <a class="brand" href="#seasons"><${Logo} /><span>Event Analyzer</span></a>
-  <${Nav} app=${app} />
+  <a class="brand" href=${app.state ? '#season' : '#'}><${Brand} /></a>
   <div class="end">${end}</div>
 </header>`;
 
@@ -38,7 +40,7 @@ export const leadOf = (state) => { const all = yearsOf(state); return all.find((
 /** The season the address asks for, or the one to open first. state: what is being looked at, which can be one division. */
 export const yearAt = (app, state = yearsOf(app.look()).length ? app.look() : app.whole()) => { const asked = Number(app.at[1]); return yearsOf(state).includes(asked) ? asked : leadOf(state); };
 /** One tap to another season, on the same screen. */
-export const Years = ({ app, year }) => html`<nav class="seg" aria-label="Season">${yearsOf(app.look()).map((y) => html`<a key=${y} href=${`#${app.at[0]}/${y}`} aria-current=${y === year ? 'page' : null}>${y}</a>`)}</nav>`;
+export const Years = ({ app, year }) => (yearsOf(app.look()).length < 2 ? html`<strong class="only-year">${year}</strong>` : html`<nav class="seg" aria-label="Season">${yearsOf(app.look()).map((y) => html`<a key=${y} href=${`#${app.at[0]}/${y}`} aria-current=${y === year ? 'page' : null}>${y}</a>`)}</nav>`);
 /** What a division is called, or its number until it has a name. */
 export const divName = (state, id) => { const i = state.divisions.findIndex((d) => d.id === id); return i < 0 ? '' : state.divisions[i].name || `Division ${i + 1}`; };
 /** Which division a show is in, said only when more than one is on screen. */
@@ -46,34 +48,65 @@ export const whose = (state, key) => (state.divisions.length > 1 ? divName(state
 /** "A", "A and B", "A, B and C". */
 export const listed = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 /** One division or all of them, the same pick on every screen. Nothing here with only one. */
-const DivisionRow = ({ app }) => app.state.divisions.length > 1 && html`<div class="line divs" role="group" aria-label="Division"><span class="muted" aria-hidden="true">Division</span><div class="chips">
+export const DivisionRow = ({ app }) => app.state.divisions.length > 1 && html`<div class="divs" role="group" aria-label="Division"><div class="chips">
   ${[{ id: null, name: `All ${app.state.divisions.length}` }, ...app.state.divisions].map((d) => html`<button type="button" class="chip" key=${d.id} aria-pressed=${(app.div ?? null) === d.id ? 'true' : 'false'} onClick=${() => app.pick(d.id)}>${d.id ? divName(app.state, d.id) : d.name}</button>`)}</div></div>`;
 
-const COUNT = [['all', 'All'], ['some', 'Some'], ['none', 'None']];
-/** "3 of 19 industry events count in 2026.", or nothing when all of them do. For the paper report too. */
+const COUNT = [['all', 'All', 'Every one is in your numbers.'], ['some', 'Some', 'Only the ones you check are in your numbers.'], ['none', 'None', 'They are left out of every number.']];
+/** "3 of 19 industry events are counted.", or nothing when all of them are. For the paper report too. */
 export function industrySay(app, year) {
   const which = app.state.industry, sum = which !== 'all' && industrySum(app.whole(), year);
   return !sum || !sum.all ? '' : !sum.on ? 'No industry events are counted.' : `${sum.on} of ${count(sum.all, 'industry event')} ${sum.on === 1 ? 'is' : 'are'} counted.`;
 }
-/** Industry events: all of them count, some, or none. Only there for someone who has any. */
-const IndustryPick = ({ app }) => {
+/** All of them count, some, or none, and the way to pick which. */
+export const IndustryChoice = ({ app, done }) => {
   const st = app.state, y = yearAt(app), sum = industrySum(app.whole(), y); if (!sum) return null;
-  const some = st.industry === 'some', set = (which) => { app.change((s) => countIndustry(s, which)); };
-  return html`<div class="line divs"><span class="muted" id="count-industry">Industry events</span><div class="seg" role="group" aria-labelledby="count-industry">${COUNT.map(([id, name]) => html`<button type="button" key=${id} aria-pressed=${st.industry === id ? 'true' : 'false'} onClick=${() => set(id)}>${name}</button>`)}</div>
-    ${st.industry !== 'all' && html`<span class="muted small">${sum.on ? `${sum.on} of ${sum.all} counted` : 'None counted'}</span>`}
-    ${some && html`<${Button} kind="link" onClick=${() => { app.toIndustry = true; app.go(`shows/${y}`); }}>${sum.fresh ? `Pick which ones (${sum.fresh} new)` : 'Pick which ones'}<//>`}</div>`;
+  return html`<div class="seg fill" role="group" aria-label="Industry events">${COUNT.map(([id, name]) => html`<button type="button" key=${id} aria-pressed=${st.industry === id ? 'true' : 'false'} onClick=${() => app.change((s) => countIndustry(s, id))}>${name}</button>`)}</div>
+    <p class="muted small">${COUNT.find(([id]) => id === st.industry)[2]}</p>
+    ${st.industry === 'some' && html`<${Button} kind="slim" onClick=${() => { done?.(); app.toIndustry = true; app.go(`shows/${y}`); }}>${sum.fresh ? `Pick which ones (${sum.fresh} new)` : 'Pick which ones'}<//>`}`;
 };
-/** What every screen counts: which divisions, and industry events or not. */
-export const Divisions = ({ app }) => html`<${DivisionRow} app=${app} /><${IndustryPick} app=${app} />`;
+/** One line that says what counts, and opens the choice under it. Only there for someone who has any. */
+const IndustryPick = ({ app }) => {
+  const st = app.state, sum = industrySum(app.whole(), yearAt(app)), [open, setOpen] = useState(false), box = useRef(null), had = !!sum;
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const out = (e) => { if (!box.current?.contains(e.target)) setOpen(false); }, esc = (e) => { if (e.key === 'Escape') { setOpen(false); box.current?.querySelector('button').focus(); } };
+    addEventListener('pointerdown', out); addEventListener('keydown', esc);
+    return () => { removeEventListener('pointerdown', out); removeEventListener('keydown', esc); };
+  }, [open]);
+  if (!had) return null;
+  const say = st.industry === 'all' ? 'all counted' : !sum.on ? 'none counted' : `${sum.on} of ${sum.all} counted`;
+  return html`<div class="counting" ref=${box}><button type="button" class="ask-line" aria-expanded=${open ? 'true' : 'false'} onClick=${() => setOpen(!open)}><span>Industry events<span class="wide">:</span> <strong>${say}</strong></span> <span class="change">Change</span></button>
+    ${open && html`<div class="pop stack"><h2>Which industry events count?</h2><${IndustryChoice} app=${app} done=${() => setOpen(false)} /></div>`}</div>`;
+};
+/** The one line under the tabs: which season, what it is compared with, what counts, and which division. The same on every review screen. */
+export const Scope = ({ app }) => {
+  const st = app.look(), here = yearsOf(st).length > 0, y = yearAt(app), a = here && season(st, y).against;
+  return html`<section class="scope" aria-label="What you are looking at">
+    <div class="scope-line">${here && html`<${Years} app=${app} year=${y} />`}${a && html`<span class="muted small">Compared with ${a.year}${a.upTo < 12 && `, ${a.upTo === 1 ? 'January' : `January to ${LONG[a.upTo - 1]}`}`}</span>`}<${IndustryPick} app=${app} /></div>
+    <${DivisionRow} app=${app} />
+  </section>`;
+};
 
 /** "Jan to Nov", or "" for a whole year. */
 export const span = (upTo) => (upTo === 12 ? '' : upTo === 1 ? 'Jan' : `Jan to ${MONTHS[upTo - 1]}`);
 
-const Nav = ({ app }) => {
-  const years = app.state ? yearsOf(app.state) : [];
-  if (!years.length || !app.begun()) return null; // first things first
-  const here = app.at[0] === 'report' ? 'season' : app.at[0] || 'seasons', y = yearAt(app);
-  return html`<nav class="seg main-nav" aria-label="Main">${[['seasons', 'My seasons'], [`season/${y}`, 'Overview'], [`shows/${y}`, 'By event'], [`campaigns/${y}`, 'Campaigns'], ['rules', 'Rules']].map(([to, name]) => html`<a key=${name} href=${'#' + to} aria-current=${here === to.split('/')[0] ? 'page' : null}>${name}</a>`)}</nav>`;
+const ICON = {
+  season: 'M4 20V11M10 20V5M16 20v-7M21 20H3', tiers: 'M12 3l9 4.8-9 4.8-9-4.8L12 3zM3.6 12.4L12 17l8.4-4.6M3.6 16.6L12 21l8.4-4.4',
+  shows: 'M8.5 6H21M8.5 12H21M8.5 18H21M3.5 6h.01M3.5 12h.01M3.5 18h.01', campaigns: 'M4 9.5h16M8 3v4M16 3v4M5.5 5h13A1.5 1.5 0 0120 6.5v12a1.5 1.5 0 01-1.5 1.5h-13A1.5 1.5 0 014 18.5v-12A1.5 1.5 0 015.5 5z',
+  seasons: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 9.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM8 19.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z',
+};
+const Icon = ({ of }) => html`<svg class="icon" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d=${ICON[of]} /></svg>`;
+/** Which tab a screen that has none of its own is under. */
+const UNDER = { report: 'season', rules: 'seasons', add: 'seasons', levels: 'seasons', quiz: 'seasons', review: 'seasons', sorted: 'seasons', new: 'seasons' };
+/** The first few tier names, whole ones only, so the line never ends in the middle of a word. */
+const tierHint = (levels) => { let fit = 0, long = 0; for (const l of levels) { long += l.name.length + 2; if (long > 30) break; fit += 1; } const rest = levels.length - fit; return !fit ? 'Your tiers, one by one' : levels.slice(0, fit).map((l) => l.name).join(', ') + (rest ? ` + ${rest}` : ''); };
+/** The five places, each with what's in it. Across the top, and at the bottom of a phone. */
+export const Nav = ({ app }) => {
+  if (!yearsOf(app.state).length || !app.begun()) return null; // first things first
+  const y = yearAt(app), tabs = [['season', 'Overview', 'How the year is going', `season/${y}`], ['tiers', 'Tiers', tierHint(app.state.levels), `tiers/${y}`], ['shows', 'Events', 'Every show in one list', `shows/${y}`], ['campaigns', 'Campaigns', 'I, II, III and months', `campaigns/${y}`], ['seasons', 'Files & settings', 'Add a file, change a tier', 'seasons']];
+  const at = app.at[0], on = tabs.findIndex(([id]) => id === (UNDER[at] ?? at)), here = Math.max(on, 0);
+  return html`<nav class="main-nav" aria-label="Main"><div class="tabs">${tabs.map(([id, name, hint, to], i) => html`<a key=${id} href=${'#' + to} aria-label=${name} aria-current=${here === i ? 'page' : null}><${Icon} of=${id} /><strong>${id === 'seasons' ? html`<span class="wide">${name}</span><span class="slim">Settings</span>` : name}</strong><span class="hint">${hint}</span></a>`)}
+    <i class="thumb" aria-hidden="true" style=${{ transform: `translateX(${here * 100}%)` }}></i></div></nav>`;
 };
 
 /** A question or a warning at the top of the page. */
@@ -91,7 +124,11 @@ export const FilePick = ({ label, say = label, accept, multiple, onFiles, kind =
   <input type="file" accept=${accept} multiple=${multiple} aria-label=${say} onChange=${(e) => { const files = [...e.target.files]; e.target.value = ''; if (files.length) onFiles(files); }} /></label>`;
 export const Backup = ({ app, kind }) => html`<${FilePick} label="Open a backup file" accept=".json,application/json" kind=${kind} onFiles=${([f]) => app.openBackup(f)} />`;
 
-export const Title = ({ children, lead, end }) => html`<div class="split"><div><h1 tabindex="-1">${children}</h1>${lead && html`<p class="lead">${lead}</p>`}</div>${end}</div>`;
+export const Title = ({ children, lead, end }) => html`<div class="split title"><div><h1 tabindex="-1">${children}</h1>${lead && html`<p class="lead">${lead}</p>`}</div>${end}</div>`;
+
+/** The top of both halves of Files & settings. */
+export const Settings = ({ app, end }) => html`<${Title} lead="Your files, your tiers and your rules." end=${end}>Files & settings<//>
+  <nav class="seg" aria-label="Settings">${[['seasons', 'My files'], ['rules', 'Tiers and rules']].map(([to, name]) => html`<a key=${to} href=${'#' + to} aria-current=${(app.at[0] === 'rules' ? 'rules' : 'seasons') === to ? 'page' : null}>${name}</a>`)}</nav>`;
 
 export const Footer = () => html`<footer>A free gift from Alan Hernandez. Not made by Vector Marketing or CUTCO. <a href="privacy.html">Privacy</a></footer>`;
 
@@ -142,8 +179,26 @@ export const shaded = (now, same, way) => (same === null || same === undefined |
 export const Pair = ({ now, same = null, before = null, most }) => html`<div class="mb" aria-hidden="true"><div class="hbar"><i style=${{ ...wide(now, most), ...shaded(now, same, 'to right') }}></i></div>${before !== null && html`<div class="hbar"><i class="was" style=${wide(before, most)}></i></div>`}</div>`;
 export const OneBar = ({ value, most, was }) => html`<div class="hbar" aria-hidden="true"><i class=${was ? 'was' : ''} style=${wide(value, most)}></i></div>`;
 /** A whole cut in two. */
-export const Split = ({ share, kind = '' }) => html`<div class=${('stackbar ' + kind).trim()} aria-hidden="true"><i style=${{ flex: `${share} 1 0` }}></i><i style=${{ flex: `${1 - share} 1 0` }}></i></div>`;
+export const Split = ({ share, kind = '' }) => html`<div class=${('stackbar ' + kind).trim()} aria-hidden="true"><i style=${{ flex: `${share} 1 0` }}></i>${share < 1 && html`<i style=${{ flex: `${1 - share} 1 0` }}></i>`}</div>`;
 export const Badge = ({ state, level }) => { const i = state.levels.findIndex((l) => l.id === level); return i >= 0 && html`<span class=${'badge ' + levelClass(i, state.levels.length).replace('level', 'solid')}>${state.levels[i].name}</span>`; };
+
+const KIND = { service: 'Service', industry: 'Industry', realtor: 'Realtor', mall: 'Mall', other: 'Other' };
+/** The same in plain words. */
+export const nameOf = (state, level) => KIND[level] ?? state.levels.find((l) => l.id === level)?.name ?? 'Not sorted yet';
+/** A show's tier, or what it is when it isn't a show. */
+export const Kind = ({ state, level }) => (KIND[level] ? html`<span class="badge kind">${KIND[level]}</span>` : html`<${Badge} state=${state} level=${level} />`);
+/** One decimal, for orders per event. */
+export const tenth = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** The six numbers every tier and every season has: [name, where it is, how it is written]. */
+export const NUMBERS = { worked: ['Events', (n) => n.toLocaleString('en-US')], sales: ['Sales', money], each: ['Event average', money], orders: ['Orders', (n) => n.toLocaleString('en-US')], per: ['Orders per event', tenth], average: ['Average order', money] };
+export const written = (id, t) => (t[id] === null ? '–' : NUMBERS[id][1](t[id]));
+/** The five numbers that say how it went, sales the biggest. all: the whole season. now and before: what can be compared. */
+export const Figures = ({ all, now, before, year, upTo = 12, first = 'Sales' }) => {
+  const whole = !now || now.sales === all.sales, one = (id, name) => html`<div key=${id} class=${id === 'sales' ? 'figure lead-figure' : 'figure'}><div class="muted">${name}</div><div class=${id === 'sales' ? 'total num' : 'stat num'}>${written(id, all)}</div>
+    ${before && html`<div class="small">${id === 'sales' && !whole ? html`<${Change} now=${now.sales} before=${before.sales} /> <span class="muted">${span(upTo) || 'Compared'}: ${money(now.sales)}, was ${money(before.sales)}</span>`
+      : html`<${Change} now=${now[id]} before=${before[id]} than=${year - 1} />${whole && before[id] !== null && now[id] !== before[id] && html` <span class="muted">was ${written(id, before)}</span>`}`}</div>`}</div>`;
+  return html`<div class="figures">${one('sales', first)}${['worked', 'each', 'orders', 'average'].map((id) => one(id, NUMBERS[id][0]))}</div>`;
+};
 
 const Swatch = ({ fill }) => html`<svg width="12" height="12" aria-hidden="true"><rect width="12" height="12" rx="3" fill=${fill} /></svg>`;
 export const Keys = ({ now, before }) => html`<div class="keys"><span><${Swatch} fill="#C2410C" />${now}</span>${before && html`<span><${Swatch} fill="#94A0B2" />${before}</span>`}</div>`;

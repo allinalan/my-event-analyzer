@@ -5,9 +5,10 @@ const SEVERAL = 3;
 const LABEL = { service: 'Service events', industry: 'Industry events', realtor: 'Realtor', mall: 'Malls', other: 'Other' };
 const inYear = (state, year) => Object.values(state.events).filter((e) => e.year === year);
 const sales = (list) => list.reduce((t, e) => t + e.sales.total, 0);
+/** worked: events that sold something. each: the event average, sales for each of those. per: orders for each. average: sales for each order. Null, never 0, when there is nothing to divide by. */
 function totals(list) {
-  const orders = list.reduce((t, e) => t + e.orders.total, 0), s = sales(list);
-  return { sales: s, orders, average: orders > 0 ? s / orders : null, worked: list.length };
+  const orders = list.reduce((t, e) => t + e.orders.total, 0), s = sales(list), n = list.length;
+  return { sales: s, orders, average: orders > 0 ? s / orders : null, worked: n, each: n ? s / n : null, per: n ? orders / n : null };
 }
 
 const asOfIn = (state, year, div) => state.seasons[mark(div) + year]?.asOf;
@@ -90,6 +91,16 @@ export const season = once('season', (state, year) => {
   };
 });
 
+/**
+ * Every tier they named, then everything else, each with the same numbers. kind: tier or other. all: the whole season so far.
+ * now and before: the part that can fairly be set side by side, null when nothing can.
+ */
+export const tiers = once('tiers', (state, year) => {
+  const f = fair(state, year), at = (e) => levelOf(state, keyOf(state, e))?.level ?? null, here = inYear(state, year).filter(worked), last = f.most ? inYear(state, year - 1).filter((e) => worked(e) && f.inside(e)) : [];
+  const line = (id, label, kind) => { const mine = here.filter((e) => at(e) === id); return { id, label, kind, all: totals(mine), now: f.most ? totals(mine.filter(f.inside)) : null, before: f.most ? totals(last.filter((e) => at(e) === id)) : null }; };
+  return [...state.levels.map((l) => line(l.id, l.name, 'tier')), ...[line(null, 'Not sorted yet', 'other'), ...GROUPS.map((g) => line(g, LABEL[g], 'other'))].filter((l) => l.all.worked || l.before?.worked)];
+});
+
 /** The year is over, but its file was saved before December was. */
 export const overdue = (state, year, today) => year < Number(today.slice(0, 4)) && closed(state, year) < 12;
 
@@ -137,6 +148,23 @@ export const byEvent = once('byEvent', (state, year) => {
     return { key, div: divOfKey(key), name: title(latest), level: levelOf(state, key)?.level ?? null, month: list.reduce((a, b) => (b.start < a.start ? b : a)).month, dates: r.now.length, before, now, status,
       change: set && set.now - set.before, pct: set && set.before > 0 ? (set.now / set.before - 1) * 100 : null, than: set && set !== all ? set : null };
   }).sort((a, b) => b.now - a.now || b.before - a.before || (a.key < b.key ? -1 : 1));
+});
+
+/**
+ * One list of everything: every row of byEvent, then what isn't a show, by name. Each has its kind, its months, and the averages over
+ * the dates that sold this season. What isn't a show has no status or change: its name is new every time.
+ */
+export const eventRows = once('eventRows', (state, year) => {
+  const by = new Map(), title = titles(state), put = (e, side) => { const k = keyOf(state, e); if (!by.has(k)) by.set(k, { now: [], before: [] }); by.get(k)[side].push(e); };
+  for (const e of inYear(state, year).filter(worked)) put(e, 'now');
+  for (const e of inYear(state, year - 1).filter(worked)) put(e, 'before');
+  const more = ({ now, before }) => { const t = totals(now); return { orders: t.orders, average: t.average, each: t.each, months: [...new Set((now.length ? now : before).map((e) => e.month))].sort((a, b) => a - b) }; };
+  const shows = byEvent(state, year).map((r) => ({ ...r, kind: 'show', ...more(by.get(r.key)) }));
+  const rest = [...by].filter(([key, r]) => r.now.length && kindOf(state, key) !== 'show').map(([key, r]) => {
+    const kind = kindOf(state, key), m = more(r);
+    return { key, div: divOfKey(key), name: title(r.now.reduce((a, b) => (b.start > a.start ? b : a))), kind, level: kind, month: m.months[0], dates: r.now.length, before: null, now: sales(r.now), status: null, change: null, pct: null, than: null, ...m };
+  }).sort((a, b) => b.now - a.now || (a.key < b.key ? -1 : 1));
+  return [...shows, ...rest];
 });
 
 /** sales is the whole campaign so far; now and before are its finished months only. */

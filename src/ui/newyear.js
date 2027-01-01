@@ -14,8 +14,8 @@ export const NewYear = ({ app }) => {
   return html`<main>
     <div class="split big-head"><div><h1 tabindex="-1">${y} is in</h1><p class="lead">It sorted ${total - n.ask.length} of ${total} for you. ${n.ask.length ? `${NUMBER[n.ask.length]} left.` : 'Nothing to ask.'}</p></div>
       <${Button} kind="primary big" onClick=${() => done(`season/${y}`)}>See my ${y} season<//></div>
-    ${n.ask.length > 0 && html`<div class="card warn list"><h2>${n.ask.length === 1 ? 'Is this right?' : 'Are these right?'}</h2>${n.ask.map((a) => html`<div class="ask-row" key=${a.key}><${Row} name=${a.show.name} sub=${[whose(app.state, a.key), a.why].filter(Boolean).join('. ')}><${LevelPicker} levels=${app.state.levels} more=${OUT} value=${picks[a.key] ?? a.level} label=${`Level for ${a.show.name}`} onPick=${(id) => setPicks({ ...picks, [a.key]: id })} /><//></div>`)}</div>`}
-    <div class="grid">${[['Remembered', n.known, 'Same shows, same levels as before'], ['Sorted by name', n.byName, 'Service events, realtors and your own rules'], ['New, and guessed', n.guessed, 'From the answers you already gave']].map(([name, num, say]) => html`<div class="card" key=${name}><div class="muted">${name}</div><div class="stat num">${num}</div><div class="muted small">${say}</div></div>`)}</div>
-    <div><${Button} onClick=${() => done('rules')}>See my rules<//></div>
+    ${n.ask.length > 0 && html`<div class="card warn list"><h2>${n.ask.length === 1 ? 'Is this right?' : 'Are these right?'}</h2>${n.ask.map((a) => html`<div class="ask-row" key=${a.key}><${Row} name=${a.show.name} sub=${[whose(app.state, a.key), a.why].filter(Boolean).join('. ')}><${LevelPicker} levels=${app.state.levels} more=${OUT} value=${picks[a.key] ?? a.level} label=${`Tier for ${a.show.name}`} onPick=${(id) => setPicks({ ...picks, [a.key]: id })} /><//></div>`)}</div>`}
+    <div class="grid">${[['Remembered', n.known, 'Same shows, same tiers as before'], ['Sorted by name', n.byName, 'Service events, realtors and your own rules'], ['New, and guessed', n.guessed, 'From the answers you already gave']].map(([name, num, say]) => html`<div class="card" key=${name}><div class="muted">${name}</div><div class="stat num">${num}</div><div class="muted small">${say}</div></div>`)}</div>
+    <div><${Button} onClick=${() => done('rules')}>See my tiers and rules<//></div>
   </main>`;
 };

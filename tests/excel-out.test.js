@@ -12,19 +12,19 @@ const made = () => {
 };
 const plain = (rows) => rows.map((r) => r.map((c) => c?.value ?? null));
 
-test('one sheet a season, newest first, then the levels', () => assert.deepEqual(toSheets(made()).map((s) => s.sheet), ['2026', '2025', 'Levels']));
+test('one sheet a season, newest first, then the tiers', () => assert.deepEqual(toSheets(made()).map((s) => s.sheet), ['2026', '2025', 'Tiers']));
 test('a season sheet: every event by date, with a total that matches the page', () => {
   const s = made(), rows = plain(toSheets(s)[0].data), head = rows[0], sum = rows.at(-1);
-  assert.deepEqual(head, ['Event', 'Number', 'Level', 'Starts', 'Ends', 'Sales', 'Booth', 'S/C', 'F/L', 'Other', 'Orders']);
+  assert.deepEqual(head, ['Event', 'Number', 'Tier', 'Starts', 'Ends', 'Sales', 'Booth', 'S/C', 'F/L', 'Other', 'Orders']);
   assert.deepEqual(rows.slice(1, -1).map((r) => [r[0], r[1], r[2], r[5], r[10]]), [['=SUM(A1)', '21', 'Traditional', 900, 3], ['Elm Grove Fair', '22', 'Elite', 6000, 12], ['Booked Only Fair', '23', null, 0, 0]]);
   assert.equal(sum[0], 'Total'); assert.equal(sum[5], season(s, 2026).sales); assert.equal(sum[10], season(s, 2026).orders);
 });
 test('money and orders are numbers, dates are dates, names are always text', () => {
   const [, first] = toSheets(made())[0].data; assert.deepEqual([0, 1, 3, 5, 10].map((i) => first[i].type), [String, String, Date, Number, Number]); assert.equal(+first[3].value, Date.UTC(2026, 1, 2)); assert.equal(first[5].format, '$#,##0.00');
 });
-test('the levels sheet: every show, how it got its level, and what the booths cost', () => {
+test('the tiers sheet: every show, how it got its tier, and what the booths cost', () => {
   const rows = plain(toSheets(made()).at(-1).data);
-  assert.deepEqual(rows, [['Show', 'Level', 'How', 'Booth cost 2026'], ['Elm Grove Fair', 'Elite', 'You picked it', 1200], ['=SUM(A1)', 'Traditional', 'A rule', null], ['Harbor Expo', 'Key', 'Our guess', null]]);
+  assert.deepEqual(rows, [['Show', 'Tier', 'How', 'Booth cost 2026'], ['Elm Grove Fair', 'Elite', 'You picked it', 1200], ['=SUM(A1)', 'Traditional', 'A rule', null], ['Harbor Expo', 'Key', 'Our guess', null]]);
 });
 test('an event number with a repeat mark is written the way VectorConnect has it', () => {
   const s = addFile(emptyState(), file([ev('5', 'A Fair', '2026-01-01', 5), ev('5#2', 'A Fair', '2026-02-01', 5)])).state; assert.deepEqual(plain(toSheets(s)[0].data).slice(1, 3).map((r) => r[1]), ['5', '5']);

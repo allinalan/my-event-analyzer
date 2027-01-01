@@ -1,9 +1,9 @@
 // One season's review: how it went, why, where it will land, what to look at, and its shape.
 import { campaigns, closed, divsIn, fair, season } from '../numbers.js';
 import { best, boothSplit, eachDivision, ended, gaps, guess, lookAt, phase, savedOn, stops, topShows, whatChanged } from '../review.js';
-import { html, useState, Button, Change, Divisions, Keys, MONTHS, Pair, Split, Title, Years, count, day, divName, listed, money, pct, shaded, signed, span, today, whose, yearAt } from './parts.js';
+import { TierTable } from './tiers.js';
+import { html, useState, Button, Change, Figures, Keys, LONG, MONTHS, Pair, Scope, Split, Title, count, day, divName, listed, money, pct, shaded, signed, span, today, whose, yearAt } from './parts.js';
 
-export const LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const about = (n) => money(Math.round(n / 1000) * 1000);
 const percent = (n) => `${Math.round(n * 100)}%`;
 
@@ -23,26 +23,24 @@ export function headline(state, year, on) {
 }
 export const Headline = ({ h }) => html`${h.start}${h.word && html`<span class=${h.up ? 'goes-up' : 'goes-down'}>${h.word}</span>`}${h.end}`;
 
+/** The questions a coordinator has, each with the place that answers it. */
+const Next = ({ year }) => html`<section class="next"><h2>Where to next?</h2><div class="nexts">${[['Which shows are my best?', 'Events', `shows/${year}`], ['What makes a tier strong?', 'Tiers', `tiers/${year}`], ['How did this campaign go?', 'Campaigns', `campaigns/${year}`], ['Is a show in the wrong tier?', 'Files & settings', 'rules']].map(([ask, name, to]) => html`<a class="card" key=${to} href=${`#${to}`}><strong>${ask}</strong><span class="go">${name} <span aria-hidden="true">›</span></span></a>`)}</div></section>`;
+
 export const Overview = ({ app }) => {
-  const st = app.look(), y = yearAt(app), on = today(), s = season(st, y), a = s.against, whole = a && !span(a.upTo), is = phase(st, y, on), over = ended(st, y, on), h = headline(st, y, on), g = guess(st, y, on), changed = whatChanged(st, y);
-  const Stat = ({ name, value, now, before }) => html`<div class="card"><div class="muted">${name}</div><div class="stat num">${value}</div>${a && html`<div class="small"><${Change} now=${now} before=${before} than=${a.year} /></div>`}</div>`;
+  const st = app.look(), y = yearAt(app), on = today(), s = season(st, y), a = s.against, is = phase(st, y, on), over = ended(st, y, on), h = headline(st, y, on), g = guess(st, y, on), changed = whatChanged(st, y);
   const cards = [a && changed.length > 0 && html`<${Changed} key="changed" parts=${changed} against=${a} />`, g ? html`<${Guess} key="guess" g=${g} year=${y} />` : is === 'done' && html`<${Finished} key="done" state=${st} year=${y} on=${on} />`, !divsIn(st, y - 1).length && html`<${Before} key="before" year=${y - 1} />`].filter(Boolean);
   return html`<main class="review">
-    <${Divisions} app=${app} />
-    <${Title} lead=${h.lead} end=${html`<div class="line"><a class="btn" href=${`#report/${y}`}>Print a season report</a><${Years} app=${app} year=${y} /></div>`}><${Headline} h=${h} /><//>
+    <${Scope} app=${app} />
+    <${Title} lead=${h.lead} end=${html`<a class="btn" href=${`#report/${y}`}>Print a report</a>`}><${Headline} h=${h} /><//>
     <${Fresh} state=${st} year=${y} is=${is} /><${Fair} state=${st} year=${y} />
+    <section class="card"><${Figures} all=${s} now=${a?.now} before=${a?.before} year=${y} upTo=${a?.upTo} first=${over ? 'Sales' : 'Sales so far'} /></section>
+    <${TierTable} app=${app} state=${st} year=${y} />
     ${st.divisions.length > 1 && html`<${Each} app=${app} state=${st} year=${y} total=${s} />`}
-    <div class="stats">
-      <div class="card wide"><div class="muted">${over ? 'Sales' : 'Sales so far'}</div><div class="total num">${money(s.sales)}</div>
-        ${a && html`<div><${Change} now=${a.now.sales} before=${a.before.sales} /> <span class="muted">${!whole || a.now.sales !== s.sales ? `${span(a.upTo) || 'Compared'}: ${money(a.now.sales)}, was` : 'was'} ${money(a.before.sales)}</span></div>`}</div>
-      <${Stat} name="Orders" value=${s.orders.toLocaleString('en-US')} now=${a?.now.orders} before=${a?.before.orders} />
-      <${Stat} name="Average order" value=${s.average === null ? '–' : money(s.average)} now=${a?.now.average} before=${a?.before.average} />
-      <${Stat} name="Events worked" value=${s.worked} now=${a?.now.worked} before=${a?.before.worked} />
-    </div>
+    <${Next} year=${y} />
     ${cards.length > 0 && html`<div class="half">${cards}</div>`}
     <${Look} state=${st} year=${y} />
     <${Months} state=${st} year=${y} against=${a} />
-    <div class="grid even"><${Booth} state=${st} year=${y} /><${Top} state=${st} year=${y} /><${Levels} season=${s} state=${st} year=${y} /></div>
+    <div class="grid even"><${Booth} state=${st} year=${y} /><${Top} state=${st} year=${y} /></div>
   </main>`;
 };
 
@@ -156,11 +154,7 @@ const Top = ({ state, year }) => {
     ${t.shows.slice(0, open ? 10 : 3).map((r, i) => html`<div class="pair small" key=${r.key}><span>${i + 1}. ${r.name}${whose(state, r.key) && html` <span class="muted">${whose(state, r.key)}</span>`}</span><strong class="num">${money(r.now)}</strong></div>`)}
     ${!open && html`<${Button} kind="link" onClick=${() => setOpen(true)}>See all 10<//>`}</section>`;
 };
-const Levels = ({ season: s, state, year }) => {
-  const a = s.against, part = a && (span(a.upTo) || (a.now.sales !== s.sales && 'the divisions with both years'));
-  return html`<section class="card"><div class="split mid"><h2>Sales by level</h2><${Keys} now=${year} before=${a?.year} /></div><${LevelBars} lines=${s.byLevel} />${part && html`<p class="muted small">Bars and changes are for ${part}.</p>`}</section>`;
-};
-/** Each level's sales, with a bar for the part that can be compared. */
+/** Each tier's sales, with a bar for the part that can be compared. */
 export const LevelBars = ({ lines }) => {
   const most = Math.max(...lines.flatMap((l) => [l.now ?? l.sales, l.before ?? 0]));
   return lines.map((l) => html`<div class="lv" key=${l.id}><div class="split"><span>${l.label} <span class="muted small">${count(l.count, 'event')}</span></span><span><strong class="num">${money(l.sales)}</strong> <span class="small"><${Change} now=${l.now} before=${l.before} /></span></span></div><${Pair} now=${l.now ?? l.sales} before=${l.before} most=${most} /></div>`);

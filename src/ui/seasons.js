@@ -1,14 +1,14 @@
-// Every season they've added, newest first, and where it is all kept.
+// Files & settings, the files half: every season they've added, newest first, and where it is all kept.
 import { divsIn, overdue, season } from '../numbers.js';
 import { savedOn } from '../review.js';
 import { toSheets } from '../excel-out.js';
 import { undoLast } from '../state.js';
-import { html, Backup, Bars, Button, Change, Divisions, Title, count, day, divName, money, span, today, yearsOf } from './parts.js';
+import { html, Backup, Bars, Button, Change, DivisionRow, Settings, count, day, divName, money, span, today, yearsOf } from './parts.js';
 
 const dated = (d) => `${day(d)}, ${d.slice(0, 4)}`;
 export const Seasons = ({ app }) => { const st = app.look(); return html`<main>
-  <${Divisions} app=${app} />
-  <${Title} lead="Everything you've added, still here." end=${html`<a class="btn primary" href="#add">Add new file</a>`}>My seasons<//>
+  <${Settings} app=${app} end=${html`<a class="btn primary" href="#add">Add new file</a>`} />
+  <div class="part"><div class="head split mid"><div><h2>My seasons</h2><p class="muted small">Every file you've added. A new one never erases a year.</p></div>${app.state.divisions.length > 1 && html`<a class="link" href="#add">Edit divisions</a>`}</div><${DivisionRow} app=${app} /></div>
   <div class="grid">${yearsOf(st).map((y) => {
     const s = season(st, y), a = s.against, saved = savedOn(st, y), n = divsIn(st, y).length;
     return html`<section class="card stack" key=${y}>
@@ -27,7 +27,7 @@ const Kept = ({ app }) => {
   const excel = async () => { try { await window.writeXlsxFile(toSheets(app.state)).toFile('My Event Analyzer.xlsx'); } catch (e) { app.tell(e); } };
   const undo = async () => {
     const { years, div } = app.state.undo, y = `${app.state.divisions.length > 1 && div ? `${divName(app.state, div)} ` : ''}${years.join(' and ')}`;
-    if (!await app.confirm({ title: 'Undo your last upload?', text: `${y} goes back to how it was before your last file. Your levels, rules and booth costs stay.`, yes: 'Undo it', no: 'Keep it' })) return;
+    if (!await app.confirm({ title: 'Undo your last upload?', text: `${y} goes back to how it was before your last file. Your tiers, rules and booth costs stay.`, yes: 'Undo it', no: 'Keep it' })) return;
     app.change(undoLast); if (!yearsOf(app.state).length) app.go('add');
   };
   return html`<div class="card split mid">

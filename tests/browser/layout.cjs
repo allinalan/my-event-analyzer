@@ -1,0 +1,60 @@
+'use strict';
+// Where things are, and what each tier did: the five tabs, the numbers on them, and the way between them.
+const assert = require('assert'), { open, run, lands } = require('./serve.cjs'), { yearOf, backup } = require('./made-files.cjs');
+const head = (page, text) => page.getByRole('heading', { level: 1, name: text }).waitFor(), go = (page, to) => page.evaluate((t) => { location.hash = t; }, to), at = (page) => page.evaluate(() => location.hash);
+const money = (n) => '$' + Math.round(n).toLocaleString('en-US'), tidy = (t) => t.replace(/\s+/g, ' ').trim();
+async function opened({ browser, site }, { to = 'season/2026', width = 1280, day = '2026-12-30', one = false } = {}) {
+  const page = await open(browser, null, { width, height: width < 500 ? 844 : 900 }); await page.clock.setFixedTime(new Date(day + 'T12:00:00Z')); await page.goto(site.url);
+  const last = [[await yearOf(2025, { grow: 0.9 }), '2026-01-04']], now = [[await yearOf(2026, { more: [['Plumbers Golf Classic', '2026-04-14', 6100]] }), '2026-12-30']];
+  await page.getByLabel('Open a backup file').setInputFiles(await backup(one ? now : [...last, ...now])); await page.locator('.main-nav').waitFor(); await go(page, to); return page;
+}
+const numbers = (page, fn, ...a) => page.evaluate(async ([fn, a]) => { const N = await import('/src/numbers.js'), { deviceStore } = await import('/src/store-device.js'); return N[fn]((await deviceStore().open()).state, ...a); }, [fn, a]);
+const tab = (page, name) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true });
+
+run('layout', {
+  'a saved copy opens on the Overview, with All In Automation at the top of every screen': async (t) => {
+    const page = await opened(t); await page.reload(); await head(page, /^2026 is/);
+    for (const to of ['season/2026', 'tiers/2026', 'shows/2026', 'campaigns/2026', 'seasons', 'rules', 'add', 'report/2026']) { await go(page, to); await page.waitForTimeout(60); const mark = page.locator('header.top .brand'); assert.match(await mark.textContent(), /All In Automation Event Analyzer/, to); assert.ok((await mark.boundingBox()).y < 30, to); }
+    await page.locator('header.top .brand').click(); await head(page, /^2026 is/); await page.goto(t.site.url + 'privacy.html'); await page.getByText('All In Automation').first().waitFor(); assert.deepEqual(page.problems, []);
+  },
+  'five tabs: each one says what is in it, opens it, and is lit there': async (t) => {
+    const page = await opened(t);
+    for (const [name, hint, title] of [['Tiers', 'Elite, Key, Traditional', 'Tiers'], ['Events', 'Every show in one list', 'Events'], ['Campaigns', 'I, II, III and months', 'Campaigns'], ['Files & settings', 'Add a file, change a tier', 'Files & settings'], ['Overview', 'How the year is going', /^2026 is/]]) {
+      await page.getByText(hint, { exact: true }).waitFor(); await tab(page, name).click(); await head(page, title); assert.equal(await tab(page, name).getAttribute('aria-current'), 'page', name); assert.equal(await page.locator('.main-nav [aria-current="page"]').count(), 1, name);
+    }
+    for (const [ask, name] of [['Which shows are my best?', 'Events'], ['What makes a tier strong?', 'Tiers'], ['How did this campaign go?', 'Campaigns'], ['Is a show in the wrong tier?', 'Files & settings']]) { await go(page, 'season/2026'); await page.getByRole('link', { name: new RegExp(ask.replace('?', '\\?')) }).click(); await head(page, name); }
+    assert.deepEqual(page.problems, []);
+  },
+  'the Overview has events, event average, orders and average order, for the season and for every tier': async (t) => {
+    const page = await opened(t), s = await numbers(page, 'season', 2026), rows = await numbers(page, 'tiers', 2026), top = tidy(await page.locator('.figures').first().textContent());
+    for (const say of [`Events${s.worked}`, `Event average${money(s.each)}`, `Orders${s.orders.toLocaleString('en-US')}`, `Average order${money(s.average)}`]) assert.ok(top.includes(say), `${say} in ${top}`);
+    assert.deepEqual((await page.locator('.tiers thead th').allTextContents()).filter(Boolean), ['Tier', 'Events', 'Sales', 'Event average', 'Orders', 'Orders per event', 'Average order']);
+    for (const r of rows) { const line = page.locator('.tiers tr.tap', { hasText: r.label }), got = (await line.locator('td .num').allTextContents()).map(tidy); assert.deepEqual(got, [String(r.all.worked), money(r.all.sales), money(r.all.each), r.all.orders.toLocaleString('en-US'), r.all.per.toFixed(1), money(r.all.average)], r.label); }
+    assert.match(tidy(await page.locator('.tiers tr.sum').textContent()), new RegExp(`^Everything${s.worked}`));
+  },
+  'a tap on a tier opens its numbers and only its shows, and a show there opens its story': async (t) => {
+    const page = await opened(t), key = (await numbers(page, 'tiers', 2026)).find((r) => r.label === 'Key'), shows = (await numbers(page, 'eventRows', 2026)).filter((r) => r.level === key.id); await page.locator('.tiers tr.tap', { hasText: 'Key' }).click(); await head(page, 'Tiers'); assert.match(await at(page), /tiers\/2026\/l2/);
+    const card = page.locator('.one-tier'); await card.getByRole('heading', { name: 'Key' }).waitFor(); assert.ok(tidy(await card.locator('.figures').textContent()).includes(`Average order${money(key.all.average)}`)); assert.equal(await card.locator('.li').count(), Math.min(shows.length, 15));
+    await page.getByRole('group', { name: 'Tier' }).getByRole('button', { name: 'Elite' }).click(); await card.getByRole('heading', { name: 'Elite' }).waitFor(); await card.getByRole('link', { name: 'Elm Grove Home Show' }).click(); await page.locator('.story').getByRole('heading', { name: 'Elm Grove Home Show' }).waitFor(); await page.goBack(); await card.getByRole('heading', { name: 'Elite' }).waitFor(); assert.deepEqual(page.problems, []);
+  },
+  'a heading sorts the list, and a second tap turns it around': async (t) => {
+    const page = await opened(t, { to: 'shows/2026' }), rows = (await numbers(page, 'eventRows', 2026)).filter((r) => r.orders), by = page.getByRole('columnheader', { name: 'Average order' }), first = () => page.locator('.li .c-average').first().textContent(), all = rows.map((r) => Math.round(r.average));
+    await by.getByRole('button').click(); assert.equal(await first(), money(Math.max(...all))); assert.equal(await by.getAttribute('aria-sort'), 'descending'); await by.getByRole('button').click(); assert.equal(await first(), money(Math.min(...all))); assert.equal(await by.getAttribute('aria-sort'), 'ascending');
+  },
+  'a show in the wrong tier is moved from its own story, and Esc closes it': async (t) => {
+    const page = await opened(t, { to: 'shows/2026/elm%20grove%20home%20show' }), pick = page.locator('.wrong'), level = () => page.evaluate(async () => { const { deviceStore } = await import('/src/store-device.js'), { levelOf } = await import('/src/shows.js'); return levelOf((await deviceStore().open()).state, 'elm grove home show').level; });
+    await pick.getByRole('button', { name: 'Traditional' }).click(); await lands(level, 'l3'); assert.match(await page.locator('.li.on .c-tier').textContent(), /Traditional/); await page.keyboard.press('Escape'); await page.locator('.story').waitFor({ state: 'detached' }); assert.equal(await at(page), '#shows/2026');
+  },
+  'which industry events count opens from one line, and Esc puts the keyboard back on it': async (t) => {
+    const page = await opened(t), line = page.locator('.ask-line'); assert.equal(await page.locator('.pop').count(), 0); await line.focus(); await page.keyboard.press('Enter'); await page.locator('.pop').waitFor(); await page.keyboard.press('Escape'); await page.locator('.pop').waitFor({ state: 'detached' }); assert.ok(await line.evaluate((e) => e === document.activeElement));
+    await line.click(); await page.locator('h1').click(); await page.locator('.pop').waitFor({ state: 'detached' });
+  },
+  'with one season there is nothing to compare, and no screen pretends there is': async (t) => {
+    const page = await opened(t, { one: true }); for (const to of ['season/2026', 'tiers/2026', 'shows/2026', 'campaigns/2026', 'report/2026']) { await go(page, to); await page.waitForTimeout(60); const text = await page.textContent('main'); assert.doesNotMatch(text, /NaN|undefined|Infinity|▲|▼|Compared with|null/, to); } assert.deepEqual(page.problems, []);
+  },
+  'on a phone the tabs are at the bottom, in reach of a thumb, and never cover the last line': async (t) => {
+    const page = await opened(t, { width: 375 }), nav = page.locator('.main-nav'), box = await nav.boundingBox(); assert.ok(Math.abs(box.y + box.height - 844) < 1.5, JSON.stringify(box)); for (const a of await nav.locator('a').all()) { const b = await a.boundingBox(); assert.ok(b.height >= 44 && b.width >= 60, JSON.stringify(b)); }
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await page.waitForTimeout(60); const foot = await page.locator('footer a').boundingBox(); assert.ok(foot.y + foot.height < box.y, `${foot.y} under ${box.y}`); await tab(page, 'Events').click(); await head(page, 'Events'); assert.equal(await page.evaluate(() => scrollY), 0);
+    await page.getByLabel('Sort').selectOption({ label: 'Name' }); assert.match((await page.locator('.li').first().textContent()).trim(), /^Blue Ridge/);
+  },
+});

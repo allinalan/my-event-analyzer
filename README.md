@@ -5,6 +5,9 @@ season stays saved in your own Google Drive (or on your own computer).
 
 Run more than one division? Add every division's files. It keeps them apart, and shows one or all of them together.
 
+It shows events, event average, orders and average order for the whole season and for every tier (Elite, Key,
+Traditional, or whatever you call yours).
+
 Industry events (golf tournaments, trade shows) have a list of their own, and you choose which ones count: all, some or none.
 
 Open it at https://analyzer.allinautomation.com

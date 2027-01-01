@@ -1,7 +1,7 @@
 // The three campaigns and the twelve months, next to last year. Tap one to see what was in it.
 import { campaigns, closed, divsIn, season } from '../numbers.js';
 import { campaignSeasons, ended, within } from '../review.js';
-import { html, useState, Badge, Change, Divisions, Few, Keys, MONTHS, OneBar, Pair, Title, Years, money, signed, span, today, whose, yearAt } from './parts.js';
+import { html, useState, Badge, Change, Few, Keys, MONTHS, OneBar, Pair, Scope, Title, money, signed, span, today, whose, yearAt } from './parts.js';
 import { Fair, LevelBars, Lighter } from './overview.js';
 
 /** "Sep to Nov" while the campaign's last months aren't over, "" when they are. */
@@ -13,8 +13,8 @@ export const Campaigns = ({ app }) => {
   // opens on the newest campaign with anything in it
   const [open, setOpen] = useState(() => Math.max(0, three.findLastIndex((c) => c.sales !== 0))), [month, setMonth] = useState(null), most = Math.max(...months.flatMap((m) => [m.now, m.before ?? 0]));
   return html`<main>
-    <${Divisions} app=${app} />
-    <${Title} lead="Tap a campaign or a month to open it." end=${html`<div class="line"><a class="btn" href=${`#report/${y}`}>Print a season report</a><${Years} app=${app} year=${y} /></div>`}>Campaigns and months<//>
+    <${Scope} app=${app} />
+    <${Title} lead="Tap a campaign or a month to open it." end=${html`<a class="btn" href=${`#report/${y}`}>Print a report</a>`}>Campaigns<//>
     <${Fair} state=${st} year=${y} />
     <div class="three camps">${three.flatMap((c, i) => {
       const top = Math.max(...bars[i].map((b) => b.sales)), running = !end && over < i * 4 + 4;
@@ -36,7 +36,7 @@ export const Campaigns = ({ app }) => {
 const Inside = ({ state, year, c, from, against }) => {
   const w = within(state, year, from, from + 4);
   return html`<section class="card inside"><div class="split mid"><h2>Inside ${c.name}</h2><${Keys} now=${year} before=${c.before !== null ? against?.year : null} /></div>
-    ${!w.shows.length && !w.groups.length ? html`<p class="muted none">Nothing sold in it${ended(state, year, today()) ? '' : ' yet'}.</p>` : html`<div class="two"><div><h3 class="muted">By level</h3><${LevelBars} lines=${w.byLevel} />${c.now !== null && c.now !== c.sales || partOf(c) ? html`<p class="muted small">Bars and changes are for ${partOf(c) || 'the divisions with both years'}.</p>` : null}</div><div><h3 class="muted">Top shows</h3><${Shows} state=${state} year=${year} w=${w} first=${5} months /></div></div>`}</section>`;
+    ${!w.shows.length && !w.groups.length ? html`<p class="muted none">Nothing sold in it${ended(state, year, today()) ? '' : ' yet'}.</p>` : html`<div class="two"><div><h3 class="muted">By tier</h3><${LevelBars} lines=${w.byLevel} />${c.now !== null && c.now !== c.sales || partOf(c) ? html`<p class="muted small">Bars and changes are for ${partOf(c) || 'the divisions with both years'}.</p>` : null}</div><div><h3 class="muted">Top shows</h3><${Shows} state=${state} year=${year} w=${w} first=${5} months /></div></div>`}</section>`;
 };
 
 const NEW = { new: 'New', back: 'Back' };
