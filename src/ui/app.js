@@ -7,7 +7,7 @@ import { emptyState, only, view, parseState } from '../state.js';
 import { levelOf, showList } from '../shows.js';
 import { deviceStore, heldCopy } from '../store-device.js';
 import { driveStore } from '../store-drive.js';
-import { html, render, Button, Footer, Header, Nav, Notice, Scope, Tick, Title, count, leadOf, today, yearAt, yearsOf } from './parts.js';
+import { html, render, Button, Footer, HERE, Header, Nav, Notice, Scope, Tick, Title, count, leadOf, today, yearAt, yearsOf } from './parts.js';
 import { Start } from './start.js';
 import { Add } from './files.js';
 import { WhichDivision } from './divisions.js';
@@ -147,7 +147,7 @@ function makeApp(draw) {
 
 /** What the header says about saving, with a button when something needs a tap. */
 const Status = ({ app }) => {
-  const place = app.store.kind === 'drive' ? 'to your Google Drive' : 'on this computer';
+  const place = app.store.kind === 'drive' ? 'to your Google Drive' : `on ${HERE}`;
   if (app.status === 'saving') return html`<span class="status" role="status">Saving…</span>`;
   // kept in this browser only: a quiet way to the backup button, until the backup is as new as what's here
   const due = app.store.kind === 'device' && app.backupDue && app.at[0] !== 'seasons' && yearsOf(app.state).length > 0;
@@ -161,7 +161,7 @@ const Status = ({ app }) => {
 const Asking = ({ app }) => {
   if (app.status === 'asks') return html`<${Notice} title="This was changed on another device" text="You changed it here too. Which one do you want to keep?">
     <${Button} kind="primary" onClick=${() => app.resolve('mine')}>Keep this one<//><${Button} onClick=${() => app.resolve('theirs')}>Open that one<//><//>`;
-  if (app.left) return html`<${Notice} title="You have changes from last time" text="They were kept on this computer but never saved.">
+  if (app.left) return html`<${Notice} title="You have changes from last time" text=${`They were kept on ${HERE} but never saved.`}>
     <${Button} kind="primary" onClick=${app.saveLeft}>Save them<//><${Button} onClick=${app.dropLeft}>Leave them out<//><//>`;
   if (app.ask?.file) return html`<${WhichDivision} app=${app} ask=${app.ask} key=${app.ask.file.name} />`;
   if (app.ask) return html`<${Notice} title=${app.ask.title} text=${app.ask.text}>

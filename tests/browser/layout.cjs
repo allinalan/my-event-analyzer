@@ -52,6 +52,14 @@ run('layout', {
   'with one season there is nothing to compare, and no screen pretends there is': async (t) => {
     const page = await opened(t, { one: true }); for (const to of ['season/2026', 'tiers/2026', 'shows/2026', 'campaigns/2026', 'report/2026']) { await go(page, to); await page.waitForTimeout(60); const text = await page.textContent('main'); assert.doesNotMatch(text, /NaN|undefined|Infinity|▲|▼|Compared with|null/, to); } assert.deepEqual(page.problems, []);
   },
+  'on a phone: no box zooms the page when it is tapped, the whole report fits, and it says phone, not computer': async (t) => {
+    const page = await opened(t, { width: 375 });
+    for (const to of ['tiers/2026', 'shows/2026', 'rules', 'add']) { await go(page, to); await page.waitForTimeout(80); assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('input, select, textarea')].filter((e) => e.offsetParent && !['checkbox', 'file'].includes(e.type) && parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.outerHTML.slice(0, 80))), [], to); }
+    await go(page, 'season/2026'); await head(page, /^2026 is/); assert.equal(await page.locator('h1 .goes-up').evaluate((e) => e.getClientRects().length), 1);
+    await go(page, 'report/2026'); await page.locator('.paper').waitFor(); await page.waitForTimeout(80); const fits = () => page.locator('.paper').evaluate((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > innerWidth * 0.8; }); assert.ok(await fits(), 'upright');
+    await page.setViewportSize({ width: 740, height: 375 }); await page.waitForTimeout(120); assert.ok(await fits(), 'sideways'); await page.emulateMedia({ media: 'print' }); assert.equal(await page.locator('.paper').evaluate((e) => getComputedStyle(e).zoom), '1'); assert.deepEqual(page.problems, []);
+    const phone = await t.browser.newPage({ viewport: { width: 390, height: 844 }, screen: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await phone.goto(t.site.url); await phone.getByText(/on this phone/).first().waitFor(); assert.equal(await phone.getByText(/this computer/).count(), 0); await phone.close();
+  },
   'on a phone the tabs are at the bottom, in reach of a thumb, and never cover the last line': async (t) => {
     const page = await opened(t, { width: 375 }), nav = page.locator('.main-nav'), box = await nav.boundingBox(); assert.ok(Math.abs(box.y + box.height - 844) < 1.5, JSON.stringify(box)); for (const a of await nav.locator('a').all()) { const b = await a.boundingBox(); assert.ok(b.height >= 44 && b.width >= 60, JSON.stringify(b)); }
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await page.waitForTimeout(60); const foot = await page.locator('footer a').boundingBox(); assert.ok(foot.y + foot.height < box.y, `${foot.y} under ${box.y}`); await tab(page, 'Events').click(); await head(page, 'Events'); assert.equal(await page.evaluate(() => scrollY), 0);

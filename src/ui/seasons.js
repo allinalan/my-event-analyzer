@@ -3,7 +3,7 @@ import { divsIn, overdue, season } from '../numbers.js';
 import { savedOn } from '../review.js';
 import { toSheets } from '../excel-out.js';
 import { undoLast } from '../state.js';
-import { html, Backup, Bars, Button, Change, DivisionRow, Settings, count, day, divName, money, span, today, yearsOf } from './parts.js';
+import { html, Backup, Bars, Button, Change, DivisionRow, HERE, Settings, count, day, divName, money, span, today, yearsOf } from './parts.js';
 
 const dated = (d) => `${day(d)}, ${d.slice(0, 4)}`;
 export const Seasons = ({ app }) => { const st = app.look(); return html`<main>
@@ -32,7 +32,7 @@ const Kept = ({ app }) => {
   };
   return html`<div class="card split mid">
     <div class="where">${app.store.kind === 'drive' ? html`<h2>My Event Analyzer, in your Google Drive</h2><p class="muted">${app.savedAt && `Last saved today at ${at(app.savedAt)}. `}Open it from any computer or phone.</p>`
-      : html`<h2>Kept on this computer</h2><p class="muted">This lives on this computer only. Browsers can clear it, so keep the backup file.</p>`}</div>
+      : html`<h2>Kept on ${HERE}</h2><p class="muted">This lives on ${HERE} only. Browsers can clear it, so keep the backup file.</p>`}</div>
     <div class="line"><${Button} onClick=${excel}>Download to Excel<//>
       ${app.state.undo && html`<${Button} onClick=${undo}>Undo last upload<//>`}
       <${Button} kind=${app.backupDue ? 'primary' : ''} onClick=${app.saveBackup}>Save my backup file<//><${Backup} app=${app} />

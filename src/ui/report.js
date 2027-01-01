@@ -1,13 +1,23 @@
 // One season on one sheet of paper, for the browser's own print.
 import { byEvent, campaigns, season, tiers } from '../numbers.js';
 import { eachDivision, ended, guess, lookAt, topShows, whatChanged } from '../review.js';
-import { html, Brand, Button, Change, Keys, NUMBERS, Scope, Title, day, divName, industrySay, listed, money, today, whose, written, yearAt } from './parts.js';
+import { html, useLayoutEffect, useRef, Brand, Button, Change, Keys, NUMBERS, Scope, Title, day, divName, industrySay, listed, money, today, whose, written, yearAt } from './parts.js';
 import { Headline, Months, Why, about, headline } from './overview.js';
 import { partOf } from './campaigns.js';
 
 const BY = ['worked', 'sales', 'each', 'orders', 'average'];
 const MOST = 7; // more divisions than this go on the page as one line, so it stays one page
+/** The sheet is as wide as real paper. On a smaller screen it is shown smaller, whole; print puts it back. */
+const useFit = () => {
+  const desk = useRef();
+  useLayoutEffect(() => {
+    const fit = () => { const d = desk.current, pad = getComputedStyle(d); d.firstElementChild.style.zoom = Math.min(1, (d.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight)) / 816); };
+    fit(); addEventListener('resize', fit); return () => removeEventListener('resize', fit);
+  }, []);
+  return desk;
+};
 export const Report = ({ app }) => {
+  const desk = useFit();
   const st = app.look(), y = yearAt(app), on = today(), s = season(st, y), a = s.against, h = headline(st, y, on), g = guess(st, y, on), three = campaigns(st, y).campaigns, changed = whatChanged(st, y), l = lookAt(st, y);
   const many = st.divisions.length > 1, divs = many ? eachDivision(st, y) : [], rest = divs.slice(MOST), only = app.state.divisions.length > 1 && !many ? divName(app.state, app.div) : '';
   const name = (r) => [r.name, whose(st, r.key)].filter(Boolean).join(', '), firsts = (list) => (list.length > 2 || many ? name(list[0]) + (list.length > 1 ? ` and ${list.length - 1} more` : '') : listed(list.map(name)));
@@ -16,7 +26,7 @@ export const Report = ({ app }) => {
   const best = (topShows(st, y)?.shows ?? byEvent(st, y).filter((r) => r.dates)).slice(0, many ? 4 : 5), own = tiers(st, y).filter((r) => r.kind === 'tier' && r.all.worked);
   return html`<main class="printing">
     <div class="no-print stack"><${Scope} app=${app} /><${Title} lead="One page, ready for paper or a PDF." end=${html`<${Button} kind="primary" onClick=${() => window.print()}>Print it<//>`}>Season report<//></div>
-    <div class="desk"><article class=${many ? 'paper tight' : 'paper'}>
+    <div class="desk" ref=${desk}><article class=${many ? 'paper tight' : 'paper'}>
       <div class="split mid"><span class="brand"><${Brand} /></span>${only && html`<strong>${only}</strong>`}<span class="muted">Season report, ${day(on)}, ${on.slice(0, 4)}</span></div>
       <div><p class="paper-head"><${Headline} h=${h} /></p><p class="muted">${h.lead}${g && ` On pace for about ${about(g.mid)}, which is a guess.`}${` ${industrySay(app, y)}`.trimEnd()}</p></div>
       <div class="st"><${Stat} name=${ended(st, y, on) ? 'Sales' : 'Sales so far'} value=${money(s.sales)} now=${a?.now.sales} before=${a?.before.sales} />${['worked', 'each', 'orders', 'average'].map((id) => html`<${Stat} key=${id} name=${NUMBERS[id][0]} value=${written(id, s)} now=${a?.now[id]} before=${a?.before[id]} />`)}</div>

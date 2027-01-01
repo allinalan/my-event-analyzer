@@ -1,4 +1,4 @@
-import { html, Backup, Header, Footer, Button, Keys, Tick, Bars, Change, money } from './parts.js';
+import { html, Backup, Header, Footer, HERE, Button, Keys, Tick, Bars, Change, money } from './parts.js';
 
 // made-up numbers, only to show what a season looks like
 const NOW = [33025, 28265, 83565, 29815, 18045, 26940, 13185, 23165, 82065, 62875, 63655, 13950];
@@ -17,9 +17,9 @@ export const Start = ({ app }) => {
       ${app.problem && html`<p class="card warn" role="alert">${app.problem}</p>`}
       ${app.fromBackup && html`<p class="card strong" role="status">Your backup is ready. Pick where to keep it.</p>`}
       <${Button} kind="primary big" disabled=${app.busy} onClick=${open}>${app.busy ? 'Opening…' : 'Start my copy'}<//>
-      <p class="muted small">${kind === 'drive' ? 'You sign in with Google, and it makes one private file in your own Google Drive.' : 'It stays in this browser, on this computer.'}</p>
+      <p class="muted small">${kind === 'drive' ? 'You sign in with Google, and it makes one private file in your own Google Drive.' : `It stays in this browser, on ${HERE}.`}</p>
       <div class="line">
-        ${kind === 'drive' && html`<${Button} kind="plain" disabled=${app.busy} onClick=${() => app.open('device')}>Keep it on this computer<//>`}
+        ${kind === 'drive' && html`<${Button} kind="plain" disabled=${app.busy} onClick=${() => app.open('device')}>Keep it on ${HERE}<//>`}
         <${Backup} app=${app} kind="plain" />
       </div>
       <div class="ticks">

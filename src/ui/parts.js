@@ -6,7 +6,10 @@ import { divOfKey } from '../shows.js';
 import { countIndustry } from '../state.js';
 import { industrySum } from '../review.js';
 
-export { html, render, useState, useEffect, useRef };
+export { html, render, useState, useEffect, useLayoutEffect, useRef };
+
+/** What they are holding. A phone is never called a computer. */
+export const HERE = globalThis.matchMedia?.('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600 ? 'this phone' : 'this computer';
 
 export const LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
