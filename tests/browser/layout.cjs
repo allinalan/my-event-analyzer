@@ -60,6 +60,15 @@ run('layout', {
     await page.setViewportSize({ width: 740, height: 375 }); await page.waitForTimeout(120); assert.ok(await fits(), 'sideways'); await page.emulateMedia({ media: 'print' }); assert.equal(await page.locator('.paper').evaluate((e) => getComputedStyle(e).zoom), '1'); assert.deepEqual(page.problems, []);
     const phone = await t.browser.newPage({ viewport: { width: 390, height: 844 }, screen: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await phone.goto(t.site.url); await phone.getByText(/on this phone/).first().waitFor(); assert.equal(await phone.getByText(/this computer/).count(), 0); await phone.close();
   },
+  'on a phone a search moves to the top, clear of the keyboard, and return puts the keyboard away': async (t) => {
+    const ctx = await t.browser.newContext({ viewport: { width: 390, height: 664 }, screen: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), page = await open(t.browser, null, { context: ctx }); await page.goto(t.site.url);
+    await page.getByLabel('Open a backup file').setInputFiles(await backup([[await yearOf(2026), '2026-12-30']])); await page.locator('.main-nav').waitFor();
+    for (const to of ['shows/2026', 'rules']) {
+      await go(page, to); const box = page.getByLabel('Find a show'); await box.tap(); await box.pressSequentially('elm'); await page.waitForTimeout(80); const top = (await box.boundingBox()).y; assert.ok(top >= 0 && top < 60, `${to}: ${top}`);
+      assert.equal(await box.getAttribute('enterkeyhint'), 'search'); await box.press('Enter'); assert.equal(await box.evaluate((e) => e === document.activeElement), false, to); assert.equal(await box.inputValue(), 'elm');
+    }
+    assert.deepEqual(page.problems, []); await ctx.close();
+  },
   'on a phone the tabs are at the bottom, in reach of a thumb, and never cover the last line': async (t) => {
     const page = await opened(t, { width: 375 }), nav = page.locator('.main-nav'), box = await nav.boundingBox(); assert.ok(Math.abs(box.y + box.height - 844) < 1.5, JSON.stringify(box)); for (const a of await nav.locator('a').all()) { const b = await a.boundingBox(); assert.ok(b.height >= 44 && b.width >= 60, JSON.stringify(b)); }
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await page.waitForTimeout(60); const foot = await page.locator('footer a').boundingBox(); assert.ok(foot.y + foot.height < box.y, `${foot.y} under ${box.y}`); await tab(page, 'Events').click(); await head(page, 'Events'); assert.equal(await page.evaluate(() => scrollY), 0);

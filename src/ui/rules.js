@@ -3,7 +3,7 @@ import { MOST_LEVELS, FEWEST_LEVELS, addLevel, addRule, emptyState, removeLevel,
 import { GROUPS, everyShow, kindOf, levelOf, matches, namesOf, ruleFor } from '../shows.js';
 import { fiveMore, keepQuiz, startQuiz } from '../quiz.js';
 import { industrySum } from '../review.js';
-import { html, useState, Button, Few, IndustryChoice, LevelPicker, NOT_SHOWS, OUT, Row, Settings, Typed, about, count, whose, yearAt } from './parts.js';
+import { html, Find, useState, Button, Few, IndustryChoice, LevelPicker, NOT_SHOWS, OUT, Row, Settings, Typed, about, count, whose, yearAt } from './parts.js';
 
 const has = (word) => `“${word}” in the name`;
 
@@ -60,6 +60,6 @@ const Remembered = ({ app }) => {
     const at = levelOf(st, s.key), more = GROUPS.includes(at?.level) && at.level !== 'industry' ? [OUT[0], NOT_SHOWS.find((g) => g.id === at.level)] : OUT;
     return html`<${Row} key=${s.key} name=${s.name} sub=${[whose(st, s.key), about(s), why(s.key, at)].filter(Boolean).join(' · ')}><${LevelPicker} levels=${st.levels} more=${more} value=${at?.level} label=${`Tier for ${s.name}`} onPick=${(id) => { setTouched([...touched, s.key]); app.change((x) => setShow(x, s.key, id, 'you')); }} /><//>`;
   };
-  return html`<section class="card list"><div class="split mid finder"><div><h2>Which tier is each show in?</h2><p class="muted small">Tap the right one. Every season follows, and we remember it.</p></div><input type="search" class="field find" aria-label="Find a show" placeholder="Find a show" value=${find} onInput=${(e) => setFind(e.target.value)} /></div>
+  return html`<section class="card list"><div class="split mid finder"><div><h2>Which tier is each show in?</h2><p class="muted small">Tap the right one. Every season follows, and we remember it.</p></div><${Find} value=${find} set=${setFind} /></div>
     <${Few} key=${q} all=${list} first=${12} draw=${line} />${!list.length && html`<p class="muted none">No show matches that.</p>`}</section>`;
 };

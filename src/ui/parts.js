@@ -113,6 +113,9 @@ export const Nav = ({ app }) => {
 };
 
 /** A question or a warning at the top of the page. */
+/** Looking for a show by name. On a phone the box goes to the top as they type, so the keyboard doesn't cover what it found; return puts the keyboard away. */
+export const Find = ({ value, set, kind = '' }) => html`<input type="search" class=${`field find ${kind}`.trim()} aria-label="Find a show" placeholder="Find a show" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" value=${value}
+  onInput=${(e) => { set(e.target.value); if (HERE === 'this phone') { const box = e.target; requestAnimationFrame(() => box.scrollIntoView({ block: 'start' })); } }} onKeyDown=${(e) => { if (e.key === 'Enter') e.target.blur(); }} />`;
 export const Notice = ({ title, text, children }) => html`<section class="ask" role="alert"><div class="card warn split mid"><div><h2>${title}</h2><p class="muted">${text}</p></div>${children && html`<div class="line">${children}</div>`}</div></section>`;
 
 /** A text box that keeps its answer on Enter or on leaving it. What is being typed is its own until then, so a save landing meanwhile can't wipe it.

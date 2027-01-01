@@ -6,7 +6,7 @@ import { ended, industry, industryElsewhere, story } from '../review.js';
 import { alsoCalled } from '../shows.js';
 import { joinShows, setCost, setCounted, setRate, setShow, unjoin } from '../state.js';
 import { EventList, finds } from './eventlist.js';
-import { html, useEffect, useRef, useState, Button, Change, Few, Kind, LevelPicker, MONTHS, NOT_SHOWS, OUT, Scope, Split, Title, Typed, count, day, listed, money, span, today, whose, yearAt } from './parts.js';
+import { html, Find, useEffect, useRef, useState, Button, Change, Few, Kind, LevelPicker, MONTHS, NOT_SHOWS, OUT, Scope, Split, Title, Typed, count, day, listed, money, span, today, whose, yearAt } from './parts.js';
 
 const TABS = [['grew', 'Grew'], ['shrank', 'Shrank'], ['new', 'New'], ['back', 'Back'], ['gone', 'Didn\'t return']];
 /** The show in the address, or null when that part isn't one. */
@@ -45,7 +45,7 @@ export const ByEvent = ({ app }) => {
   const ask = (r) => { const { maybe, fresh } = renamed(shows, r); return maybe && (fresh ? `Was it ${maybe.name} in ${y - 1}?` : `Is it ${maybe.name} now?`); };
   return html`<main class=${picked ? 'shows picked' : 'shows'}>
     <${Scope} app=${app} />
-    <${Title} lead=${html`Every show in one list. Tap one for its story<span class="wide">, or a heading to sort by it</span>.`} end=${html`<input type="search" class="field find of-list" aria-label="Find a show" placeholder="Find a show" value=${find} onInput=${(e) => setFind(e.target.value)} />`}>Events<//>
+    <${Title} lead=${html`Every show in one list. Tap one for its story<span class="wide">, or a heading to sort by it</span>.`} end=${html`<${Find} kind="of-list" value=${find} set=${setFind} />`}>Events<//>
     <div class="chips of-list" role="group" aria-label="Which events">${kinds.map((k) => html`<button type="button" class="chip" key=${k.id} aria-pressed=${only === k.id ? 'true' : 'false'} onClick=${() => setOnly(k.id)}>${k.name}</button>`)}</div>
     <div class="lists"><div class="of-list">${only === 'industry' ? html`<${Trade} app=${app} list=${trade} others=${others} year=${y} q=${q} sum=${sums.find((g) => g.id === 'industry')} />` : html`<section class="card list-card">
       ${tabs && html`<div class="seg" role="group" aria-label="Against last year">${[['all', 'All'], ...TABS].map(([id, label]) => pick(id, label))}</div>`}

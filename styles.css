@@ -295,7 +295,8 @@ select.same, select.field { padding-right: 2.25rem; background: var(--card) url(
 /* rules */
 .finder { padding-bottom: 14px; }
 .finder h2 { padding: 0; }
-.finder .find { max-width: 420px; }
+.finder .find { max-width: 420px; } .find { scroll-margin-top: 1rem; }
+@media (pointer: coarse) { main:has(.find:focus) { min-height: calc(100vh + 24rem); } }
 .names .who { flex-basis: 140px; }
 .grid.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
 .add { align-items: flex-end; }
@@ -431,7 +432,7 @@ button.mrow { cursor: pointer; }  .mrow .r { text-align: right; } button.mrow.on
 .goes-up, .goes-down { white-space: nowrap; }
 /* ---- smaller screens ---- */
 /* a phone on its side: the top scrolls away, so the numbers get the room */
-@media (max-height: 480px) and (min-width: 821px) { .main-nav { position: static; } .top { min-height: 3rem; } main { padding-top: var(--s4); } }
+@media (max-height: 480px) and (min-width: 821px) { .main-nav { position: static; } .top { min-height: 3rem; } main { padding-top: var(--s4); } .tabs .hint, .scope-line > .muted { display: none; } }
 @media (max-width: 1100px) {
   .picked .c-tier { display: none; } .evs th, .evs td, .tiers th, .tiers td { padding-left: .5rem; padding-right: .5rem; } .figure { padding: 0 var(--s3) 0 var(--s4); } .stat { font-size: 1.5rem; } .figure .total { font-size: 2.25rem; }
   .nexts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
