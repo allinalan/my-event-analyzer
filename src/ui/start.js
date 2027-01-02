@@ -1,4 +1,4 @@
-import { html, Backup, Header, Footer, HERE, Button, Keys, Tick, Bars, Change, money } from './parts.js';
+import { html, Backup, Header, Fine, HERE, Button, Keys, Tick, Bars, Change, money } from './parts.js';
 
 // made-up numbers, only to show what a season looks like
 const NOW = [33025, 28265, 83565, 29815, 18045, 26940, 13185, 23165, 82065, 62875, 63655, 13950];
@@ -33,6 +33,19 @@ export const Start = ({ app }) => {
       <${Bars} months=${NOW} before=${LAST} />
       <${Keys} now="This year" before="Last year" />
     </div>
+    <section class="know true" aria-labelledby="true-h">
+      <h2 id="true-h">This is only as accurate as your file and your tiers</h2>
+      <p>It shows what VectorConnect had <strong>the day you exported it</strong>. Late orders and returns won't be there until you add a fresh file.</p>
+      <p>Tiers you don't pick are <strong>our best guess</strong>, so look them over. A wrong one takes two taps to fix. The year-end pace is a guess too.</p>
+    </section>
+    <section class="know" aria-labelledby="yours-h">
+      <h2 id="yours-h">Your numbers stay with you</h2>
+      <dl>
+        <div><dt>You pick where they live</dt><dd>${app.google ? `In your own Google Drive, or only on ${HERE}.` : `Only on ${HERE}.`} We have no server, so nothing is sent to us.</dd></div>
+        <div><dt>No one else gets them</dt><dd>Alan and All In Automation made this page, and even they can't see your numbers. Nobody can, unless you share your file.</dd></div>
+        <div><dt>You're in control</dt><dd>Delete them anytime. The Privacy page shows how. On a shared computer, save a backup, then clear this site's data in the browser before you leave.</dd></div>
+      </dl>
+    </section>
   </main>
-  <${Footer} />`;
+  <${Fine} />`;
 };

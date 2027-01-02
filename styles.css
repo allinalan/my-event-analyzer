@@ -410,6 +410,15 @@ button.mrow { cursor: pointer; }  .mrow .r { text-align: right; } button.mrow.on
 .ticks { display: flex; flex-direction: column; gap: 8px; font-weight: 500; }
 .ticks > span { display: flex; align-items: center; gap: 10px; }
 
+/* the front page's two things to know, and its fine print */
+.hero > .know { flex: 1 1 100%; min-width: 0; padding: 2.25rem; border-radius: 1.75rem; background: var(--card); }
+.hero > .know.true { background: #FFEFE4; } .know + .know { margin-top: -2.5rem; }
+.know h2 { font-size: clamp(1.625rem, 1.2rem + 1.3vw, 2.25rem); line-height: 1.1; font-weight: 700; letter-spacing: -.03em; text-wrap: balance; }
+.know p { margin-top: var(--s3); max-width: 62rem; color: var(--soft); text-wrap: pretty; } .know p strong { color: var(--ink); }
+.know dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s8); margin: var(--s6) 0 0; }
+.know dt { font-weight: 600; } .know dd { margin: var(--s1) 0 0; color: var(--soft); text-wrap: pretty; }
+footer p { max-width: 54rem; } footer p + p { margin-top: var(--s2); }
+
 /* month bars, drawn small */
 .chart svg { display: block; width: 100%; height: auto; }
 .letters { display: grid; grid-template-columns: repeat(12, 1fr); padding-top: 6px; font-size: .8125rem; line-height: 1.4; color: var(--muted); text-align: center; }
@@ -513,5 +522,6 @@ button.mrow { cursor: pointer; }  .mrow .r { text-align: right; } button.mrow.on
   .cols.has > .side { order: -1; }
   .row .seg { width: 100%; } .row .seg > * { flex: 1 1 auto; padding: 0 10px; }
   .hero { padding-top: var(--s6); gap: var(--s8); } .hero > .say, .hero > .show { flex-basis: 100%; } .hero > .show { padding: 1.25rem; } .hero .lead { font-size: 1.1875rem; }
+  .hero > .know { padding: 1.5rem; border-radius: var(--round); } .know + .know { margin-top: calc(-1 * var(--s4)); } .know dl { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
   .pair a:not(.btn), .look .name { display: inline-block; padding: 11px 0; margin: -11px 0; }
 }

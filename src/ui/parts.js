@@ -138,6 +138,9 @@ export const Settings = ({ app, end }) => html`<${Title} lead="Your files, your 
   <nav class="seg" aria-label="Settings">${[['seasons', 'My files'], ['rules', 'Tiers and rules']].map(([to, name]) => html`<a key=${to} href=${'#' + to} aria-current=${(app.at[0] === 'rules' ? 'rules' : 'seasons') === to ? 'page' : null}>${name}</a>`)}</nav>`;
 
 export const Footer = () => html`<footer>A free gift from Alan Hernandez. Not made by Vector Marketing or CUTCO. <a href="privacy.html">Privacy</a></footer>`;
+/** The front page's footer: the same line, and the fine print once. */
+export const Fine = () => html`<footer><p>A free gift from Alan Hernandez. Not made by Vector Marketing or CUTCO. <a href="privacy.html">Privacy</a></p>
+  <p>This is a free tool made by All In Automation for events coordinators. It comes as is, so check your numbers in VectorConnect before you use them for pay, budgets or other big decisions. Your files and your numbers are yours to look after. All In Automation never receives or holds them, and isn't responsible for them. This is not an official CUTCO or Vector page.</p></footer>`;
 
 /** ▲ +5.6% in green, ▼ −3.1% in red, "Same" when nothing moved, nothing when there is nothing to compare. */
 export const Change = ({ now, before, than }) => {
