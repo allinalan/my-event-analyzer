@@ -37,7 +37,7 @@ run('seasons', {
     const page = await opened(t, { at: 'shows/2026' }), r = (await numbers(page, 'byEvent', 2026)).find((x) => x.key === 'sunday swap meet'); assert.equal(r.than.upTo, 11); assert.ok(r.pct > 5 && r.pct < 15, String(r.pct));
     const text = await line(page, 'Sunday Swap Meet').textContent(); for (const say of [money(r.now), '12 dates', '+' + money(r.change)]) assert.ok(text.includes(say), `${say} in ${text}`);
     await line(page, 'Sunday Swap Meet').click(); await story(page).getByRole('heading', { name: 'Sunday Swap Meet' }).waitFor(); const told = await story(page).textContent(); for (const say of [`Jan to Nov: ${money(r.than.now)}, was ${money(r.than.before)}`, `+${r.pct.toFixed(1)}%`, '12 months of the year']) assert.ok(told.includes(say), `${say} in ${told}`);
-    await line(page, 'Elm Grove Home Show').click(); await story(page).getByRole('heading', { name: 'Elm Grove Home Show' }).waitFor(); assert.ok(!(await story(page).textContent()).includes('Jan to'));
+    await line(page, 'Elm Grove Home Show').getByRole('link').click(); await story(page).getByRole('heading', { name: 'Elm Grove Home Show' }).waitFor(); assert.ok(!(await story(page).textContent()).includes('Jan to'));
   },
   'every list stays inside its card, however long the names are': async (t) => {
     const long = 'Greater Cedar Falls & Pine Valley Regional Home, Garden, Patio & Outdoor Living Showcase', more = (y) => [...Array.from({ length: 12 }, (_, i) => [`${long} Market`, `${y}-${String(i + 1).padStart(2, '0')}-05`, 21000]), [`${long} ${y === 2025 ? 'of Champions and Friends' : 'and Holiday Bazaar Weekend'}`, `${y}-03-04`, 30000]];

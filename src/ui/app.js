@@ -7,7 +7,7 @@ import { emptyState, only, view, parseState } from '../state.js';
 import { levelOf, showList } from '../shows.js';
 import { deviceStore, heldCopy } from '../store-device.js';
 import { driveStore } from '../store-drive.js';
-import { html, render, Button, Footer, HERE, Header, Nav, Notice, Scope, Tick, Title, count, leadOf, today, yearAt, yearsOf } from './parts.js';
+import { html, render, Button, Footer, HERE, Header, Nav, Notice, Said, Scope, Tick, Title, count, leadOf, today, yearAt, yearsOf } from './parts.js';
 import { Start } from './start.js';
 import { Add } from './files.js';
 import { WhichDivision } from './divisions.js';
@@ -34,7 +34,7 @@ export function save(name, text, type) {
 
 function makeApp(draw) {
   const held = heldCopy(), stores = { device: deviceStore(), drive: GOOGLE_CLIENT_ID ? driveStore({ clientId: GOOGLE_CLIENT_ID }) : null };
-  let saver = null, seen = {};
+  let saver = null, seen = {}, hush = null;
 
   const app = {
     state: null, store: null, google: !!GOOGLE_CLIENT_ID, status: null, statusSay: null, savedAt: null, busy: false, problem: null,
@@ -54,6 +54,8 @@ function makeApp(draw) {
 
     /** Every change goes through here: it is on screen at once and on its way to being saved. */
     change(next) { app.state = typeof next === 'function' ? next(app.state) : next; if (!app.state.divisions.some((d) => d.id === app.div)) app.div = null; app.problem = null; saver.save(app.state); draw(); },
+    said: null, // { text, undo }: what was just done, and how to take it back
+    say(it) { clearTimeout(hush); app.said = it; draw(); if (it) hush = setTimeout(() => app.say(null), 9000); },
     /** replace: the screen being left isn't one to come back to, so the browser's Back skips it. */
     go(to, { replace = false } = {}) { if (location.hash === '#' + to) app.moved(); else if (replace) location.replace('#' + to); else location.hash = to; },
     moved() {
@@ -105,7 +107,7 @@ function makeApp(draw) {
     // ---- the four moments something needs an answer ----
     async tapToSave() { app.problem = null; try { if (app.store.kind === 'drive') await app.store.signIn({ same: true }); await saver.retry(); } catch (e) { app.tell(e); } },
     tryAgain: () => saver.retry(),
-    async resolve(which) { const s = await saver.resolve(which); if (s) app.state = s; draw(); },
+    async resolve(which) { app.said = null; const s = await saver.resolve(which); if (s) app.state = s; draw(); },
     saveLeft() { const { left } = app; app.left = null; startSaver(left.mark); app.change(left.state); held.drop(left); app.go(app.firstScreen()); },
     dropLeft() { held.drop(app.left); app.left = null; app.go(app.firstScreen()); },
 
@@ -138,7 +140,7 @@ function makeApp(draw) {
     } });
   }
   async function useBackup() {
-    const next = app.fromBackup; app.fromBackup = null;
+    const next = app.fromBackup; app.fromBackup = null; app.said = null;
     if (Object.keys(app.state.events).length && !await app.confirm({ title: 'Replace what\'s here?', text: `The backup has ${holds(next)}. What's here now has ${holds(app.state)}.`, yes: 'Use the backup', no: 'Keep what\'s here' })) return;
     app.change({ ...next, undo: null }); app.go(app.firstScreen());
   }
@@ -198,7 +200,7 @@ const App = ({ app }) => {
     <${Asking} app=${app} /><${Unfinished} app=${app} />
     ${app.problem && html`<div class="ask"><p class="card warn" role="alert">${app.problem}</p></div>`}
     <${Screen} app=${app} at=${app.at} key=${app.at.slice(0, 2).join('/')} />
-    <${Footer} />`;
+    <${Footer} /><${Said} app=${app} />`;
 };
 
 export function mount(el) {

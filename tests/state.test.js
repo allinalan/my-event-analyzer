@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyState, addFile, takeOut, removeSeason, undoLast, parseState, setLevels, renameLevel, addLevel, removeLevel, setShow, setCost, setRate, addRule, removeRule, joinShows, unjoin } from '../src/state.js';
+import { emptyState, addFile, takeOut, removeSeason, undoLast, parseState, setLevels, renameLevel, addLevel, removeLevel, setShow, setCost, setRate, addRule, removeRule, joinShows, unjoin, putBack } from '../src/state.js';
 import { FileProblem } from '../src/export.js';
 import { ev, file } from './made-up.js';
 
@@ -151,4 +151,11 @@ test('parseState refuses what is not ours, what is damaged, and a newer version'
   says(JSON.stringify({ ...emptyState(), v: 3 }), /newer version/);
   says(JSON.stringify({ ...emptyState(), events: { 1: { id: '1', name: 'A' } } }), /damaged/);
   says(JSON.stringify({ ...emptyState(), levels: [] }), /damaged/);
+});
+
+test('undoing a tier puts that one show back as it was, and leaves everything else alone', () => {
+  const was = { ...emptyState(), shows: { 'elm grove fair': { level: 'l1', by: 'guess', asked: 2026 } } }, moved = setShow(was, 'elm grove fair', 'l2', 'you'), later = setShow(moved, 'harbor show', 'l3', 'you');
+  assert.deepEqual(putBack(later, 'elm grove fair', was).shows, { 'elm grove fair': { level: 'l1', by: 'guess', asked: 2026 }, 'harbor show': { level: 'l3', by: 'you' } });
+  assert.deepEqual(putBack(setShow(emptyState(), 'elm grove fair', 'l2', 'you'), 'elm grove fair', emptyState()).shows, {}, 'one nothing was written for has nothing written again');
+  const joined = { ...emptyState(), same: { 'old fair': 'elm grove fair' } }; assert.deepEqual(putBack(setShow(joined, 'old fair', 'l2', 'you'), 'old fair', joined).shows, {});
 });

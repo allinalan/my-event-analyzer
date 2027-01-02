@@ -4,9 +4,9 @@ import { divsIn, eventRows, groups } from '../numbers.js';
 import { alike } from '../names.js';
 import { ended, industry, industryElsewhere, story } from '../review.js';
 import { alsoCalled } from '../shows.js';
-import { joinShows, setCost, setCounted, setRate, setShow, unjoin } from '../state.js';
+import { joinShows, setCost, setCounted, setRate, unjoin } from '../state.js';
 import { EventList, finds } from './eventlist.js';
-import { html, Find, useEffect, useRef, useState, Button, Change, Few, Kind, LevelPicker, MONTHS, NOT_SHOWS, OUT, Scope, Split, Title, Typed, count, day, listed, money, span, today, whose, yearAt } from './parts.js';
+import { html, Find, useEffect, useRef, useState, Button, Change, Few, MONTHS, Scope, Split, TierFix, TierTag, Title, Typed, count, day, listed, money, span, today, whose, yearAt } from './parts.js';
 
 const TABS = [['grew', 'Grew'], ['shrank', 'Shrank'], ['new', 'New'], ['back', 'Back'], ['gone', 'Didn\'t return']];
 /** The show in the address, or null when that part isn't one. */
@@ -45,11 +45,11 @@ export const ByEvent = ({ app }) => {
   const ask = (r) => { const { maybe, fresh } = renamed(shows, r); return maybe && (fresh ? `Was it ${maybe.name} in ${y - 1}?` : `Is it ${maybe.name} now?`); };
   return html`<main class=${picked ? 'shows picked' : 'shows'}>
     <${Scope} app=${app} />
-    <${Title} lead=${html`Every show in one list. Tap one for its story<span class="wide">, or a heading to sort by it</span>.`} end=${html`<${Find} kind="of-list" value=${find} set=${setFind} />`}>Events<//>
+    <${Title} lead=${html`Every show in one list. Tap a show for its story. Wrong tier? Tap the tier to change it.`} end=${html`<${Find} kind="of-list" value=${find} set=${setFind} />`}>Events<//>
     <div class="chips of-list" role="group" aria-label="Which events">${kinds.map((k) => html`<button type="button" class="chip" key=${k.id} aria-pressed=${only === k.id ? 'true' : 'false'} onClick=${() => setOnly(k.id)}>${k.name}</button>`)}</div>
     <div class="lists"><div class="of-list">${only === 'industry' ? html`<${Trade} app=${app} list=${trade} others=${others} year=${y} q=${q} sum=${sums.find((g) => g.id === 'industry')} />` : html`<section class="card list-card">
       ${tabs && html`<div class="seg" role="group" aria-label="Against last year">${[['all', 'All'], ...TABS].map(([id, label]) => pick(id, label))}</div>`}
-      <${EventList} which=${`${only} ${tab} ${q}`} app=${app} state=${st} rows=${found} year=${y} over=${ended(st, y, today())} compared=${tabs} tier=${only === 'all'} picked=${picked?.key} ask=${ask} onOpen=${() => { was.current = scrollY; }} none=${q ? 'No show matches that.' : 'None this season.'} /></section>`}</div>
+      <${EventList} which=${`${only} ${tab} ${q}`} app=${app} state=${st} rows=${found} year=${y} over=${ended(st, y, today())} compared=${tabs} picked=${picked?.key} ask=${ask} onOpen=${() => { was.current = scrollY; }} none=${q ? 'No show matches that.' : 'None this season.'} /></section>`}</div>
       ${picked && html`<aside class="pane" key=${picked.key}><${Story} app=${app} state=${st} r=${picked} year=${y} rows=${shows} /></aside>`}</div>
   </main>`;
 };
@@ -77,18 +77,17 @@ function told(r, s, year, over) {
 }
 
 const Story = ({ app, state, r, year, rows }) => {
+  const [fix, setFix] = useState(null);
   const s = story(state, r.key, year), last = Math.max(...s.years.map((x) => x.year)), years = s.years.filter((x) => x.year > last - 4), most = Math.max(1, ...years.map((x) => x.sales)), over = ended(state, year, today()), [first, rank] = told(r, s, year, over);
   const here = s.years.find((x) => x.year === year), was = s.years.find((x) => x.year === year - 1), whole = r.dates && was?.dates && !r.than ? was : null, avg = (x) => (x?.orders > 0 ? x.sales / x.orders : null), kept = (r.now * state.rate) / 100, cost = s.cost;
   const also = alsoCalled(state, r.key, r.name), { fresh, pairs, maybe } = renamed(rows, r), booths = years.filter((x) => x.booth !== null);
   const go = (key) => app.go(`shows/${year}/${encodeURIComponent(key)}`, { replace: true });
   // the one that ran this year keeps its name
   const join = (to) => { const [from, into] = fresh ? [to, r.key] : [r.key, to]; app.change((x) => joinShows(x, from, into)); if (into !== r.key) go(into); };
-  // what it is now is one of the choices, so it can be seen and put back
-  const more = OUT.some((o) => o.id === r.level) || r.kind === 'show' ? OUT : [...OUT, NOT_SHOWS.find((k) => k.id === r.level)];
   const Fact = ({ name, value, children }) => html`<div><span class="muted small">${name}</span><strong class="num">${value}</strong><span class="small">${children}</span></div>`;
   return html`<section class="card stack story" aria-label=${r.name}>
     <a class="close" href=${`#shows/${year}`}><span class="slim">‹ All events</span><span class="wide">Close</span></a>
-    <div><h2>${r.name}</h2><p class="muted sub"><${Kind} state=${state} level=${r.level} />${[whose(state, r.key), s.months.length > 6 ? `${s.months.length} months of the year` : listed(s.months.map((m) => MONTHS[m]))].filter(Boolean).join(' · ')}</p></div>
+    <div><h2>${r.name}</h2><p class="muted sub"><${TierTag} state=${state} r=${r} open=${!!fix} onTap=${(from) => setFix(fix ? null : from)}><span class="change">Change</span><//>${[whose(state, r.key), s.months.length > 6 ? `${s.months.length} months of the year` : listed(s.months.map((m) => MONTHS[m]))].filter(Boolean).join(' · ')}</p>${fix && html`<${TierFix} app=${app} state=${state} r=${r} from=${fix} done=${() => setFix(null)} />`}</div>
     ${(first || rank) && html`<p class="told">${first && html`<strong>${first}</strong>`} ${rank}</p>`}
     <div><div class="cols3">${years.map((x) => html`<div key=${x.year} class=${x.year === year ? 'now' : ''}><span class="num">${x.dates ? money(x.sales) : '–'}</span><i style=${{ height: `${Math.max(0, x.sales / most) * 78}%` }}></i></div>`)}</div><div class="cap3">${years.map((x) => html`<span key=${x.year}>${x.year}${!x.over && x.dates > 0 && !ended(state, x.year, today()) && ' so far'}</span>`)}</div>
       ${r.than && html`<p class="muted small than-line">${span(r.than.upTo)}: ${money(r.than.now)}, was ${money(r.than.before)} <${Change} now=${r.than.now} before=${r.than.before} /></p>`}</div>
@@ -103,7 +102,6 @@ const Story = ({ app, state, r, year, rows }) => {
       ${also.map((a) => html`<div class="muted small" key=${a.key}>Also called ${a.name} <${Button} kind="link" aria-label=${`Split ${a.name} off again`} onClick=${() => app.change((x) => unjoin(x, a.key))}>Split<//></div>`)}
       ${maybe && html`<div class="maybe"><span>${fresh ? `Was it ${maybe.name} in ${year - 1}?` : `Is it ${maybe.name} now?`}</span> <${Button} kind="slim" aria-label=${`Yes, same show: ${maybe.name}`} onClick=${() => join(maybe.key)}>Yes, same show<//></div>`}
       ${pairs.length > 0 && html`<select class="same" aria-label=${`Same show as ${r.name}`} onChange=${(e) => { const to = e.target.value; e.target.value = ''; if (to) join(to); }}><option value="">Renamed? Same show as…</option>${pairs.map((p) => html`<option key=${p.key} value=${p.key}>${p.name}</option>`)}</select>`}</div>`}
-    <div class="wrong"><strong>In the wrong tier?</strong><p class="muted small">Tap the right one. Every season follows.</p><${LevelPicker} levels=${state.levels} more=${more} value=${r.level} label=${`Tier for ${r.name}`} onPick=${(id) => app.change((x) => setShow(x, r.key, id, 'you'))} /></div>
   </section>`;
 };
 

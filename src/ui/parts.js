@@ -2,8 +2,8 @@
 import { useLayoutEffect } from '../../vendor/preact-htm.js';
 import { html, render, useState, useEffect, useRef } from '../../vendor/preact-htm.js';
 import { closed, season, seasonYears } from '../numbers.js';
-import { divOfKey } from '../shows.js';
-import { countIndustry } from '../state.js';
+import { divOfKey, levelOf, ruleFor } from '../shows.js';
+import { countIndustry, putBack, setShow } from '../state.js';
 import { industrySum } from '../review.js';
 
 export { html, render, useState, useEffect, useLayoutEffect, useRef };
@@ -186,13 +186,38 @@ export const Pair = ({ now, same = null, before = null, most }) => html`<div cla
 export const OneBar = ({ value, most, was }) => html`<div class="hbar" aria-hidden="true"><i class=${was ? 'was' : ''} style=${wide(value, most)}></i></div>`;
 /** A whole cut in two. */
 export const Split = ({ share, kind = '' }) => html`<div class=${('stackbar ' + kind).trim()} aria-hidden="true"><i style=${{ flex: `${share} 1 0` }}></i>${share < 1 && html`<i style=${{ flex: `${1 - share} 1 0` }}></i>`}</div>`;
-export const Badge = ({ state, level }) => { const i = state.levels.findIndex((l) => l.id === level); return i >= 0 && html`<span class=${'badge ' + levelClass(i, state.levels.length).replace('level', 'solid')}>${state.levels[i].name}</span>`; };
+export const Badge = ({ state, level, children }) => { const i = state.levels.findIndex((l) => l.id === level); return i >= 0 && html`<span class=${'badge ' + levelClass(i, state.levels.length).replace('level', 'solid')}>${state.levels[i].name}${children}</span>`; };
 
 const KIND = { service: 'Service', industry: 'Industry', realtor: 'Realtor', mall: 'Mall', other: 'Other' };
 /** The same in plain words. */
 export const nameOf = (state, level) => KIND[level] ?? state.levels.find((l) => l.id === level)?.name ?? 'Not sorted yet';
 /** A show's tier, or what it is when it isn't a show. */
-export const Kind = ({ state, level }) => (KIND[level] ? html`<span class="badge kind">${KIND[level]}</span>` : html`<${Badge} state=${state} level=${level} />`);
+export const Kind = ({ state, level, children }) => (KIND[level] ? html`<span class="badge kind">${KIND[level]}${children}</span>` : html`<${Badge} state=${state} level=${level}>${children}<//>`);
+
+// ---- a show in the wrong tier: its tier is a button wherever the show is, and the right one is the next tap ----
+const IS_NOW = { service: 'a service event', industry: 'an industry event', realtor: 'a realtor event', mall: 'a mall event', other: 'not a show' };
+/** Moves a show for good, says so, and offers to undo it. r: a row from eventRows. */
+function move(app, r, to) {
+  const was = app.state; app.change((s) => setShow(s, r.key, to, 'you'));
+  if (to !== r.level) app.say({ text: `${r.name} is now ${IS_NOW[to] ?? nameOf(was, to)}, in every season.`, undo: () => app.change((s) => putBack(s, r.key, was)) });
+}
+/** A show's tier as a button. onTap(button): the button gets the keyboard back when the choices close. */
+export const TierTag = ({ state, r, open, onTap, children }) => {
+  const arrow = html`<svg width="10" height="7" viewBox="0 0 12 8" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5L6 6l4.5-4.5" /></svg>`;
+  return html`<button type="button" class="tag" aria-expanded=${open ? 'true' : 'false'} aria-label=${`${r.name} is ${nameOf(state, r.level)}. Change its tier`} onClick=${(e) => onTap(e.currentTarget)} onKeyDown=${(e) => { if (open && e.key === 'Escape') { e.stopPropagation(); onTap(e.currentTarget); } }}>${r.level === null ? html`<span class="badge kind">Not sorted yet${arrow}</span>` : html`<${Kind} state=${state} level=${r.level}>${arrow}<//>`}${children}</button>`;
+};
+/** The choices under it. from: the button that opened them. */
+export const TierFix = ({ app, state, r, from, done }) => {
+  const box = useRef(null), at = levelOf(app.state, r.key), rule = at?.by === 'rule' && ruleFor(app.state, r.key);
+  const close = () => { done(); requestAnimationFrame(() => from?.isConnected && from.focus({ preventScroll: true })); };
+  useLayoutEffect(() => { box.current.querySelector('[aria-pressed="true"], button').focus({ preventScroll: true }); box.current.scrollIntoView({ block: 'nearest' }); }, []);
+  // what it is now is always one of the choices, so it can be seen and kept
+  const more = OUT.some((o) => o.id === r.level) || !KIND[r.level] ? OUT : [...OUT, NOT_SHOWS.find((k) => k.id === r.level)];
+  return html`<div class="fix" ref=${box} onKeyDown=${(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}><p class="small"><strong>Tap the right one.</strong> <span class="muted">${at?.by === 'you' ? 'You picked this one.' : rule ? `Now it goes by your rule: “${rule.word}” in the name.` : at ? 'This one is our guess.' : ''}</span></p>
+    <${LevelPicker} levels=${state.levels} more=${more} value=${r.level} label=${`Tier for ${r.name}`} onPick=${(id) => { move(app, r, id); close(); }} /></div>`;
+};
+/** What just happened, with a way to undo it, for a few seconds. */
+export const Said = ({ app }) => html`<div role="status">${app.said && html`<div class="said-so" key=${app.said.text}><span>${app.said.text}</span><button type="button" onClick=${() => { const { undo } = app.said; app.say(null); undo(); }}>Undo</button></div>`}</div>`;
 /** One decimal, for orders per event. */
 export const tenth = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 /** The six numbers every tier and every season has: [name, where it is, how it is written]. */

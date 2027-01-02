@@ -227,6 +227,11 @@ export function setShow(state, key, level, by) {
   if (by === 'guess' && namesOf(state, key).some((k) => state.shows[k]?.by === 'you')) return state;
   return { ...state, shows: { ...state.shows, [key]: { level, by } } };
 }
+/** Undoes a tier picked by hand: that one show as it was in `was`, and nothing else. */
+export function putBack(state, key, was) {
+  key = root(state, key);
+  return { ...state, shows: was.shows[key] ? { ...state.shows, [key]: was.shows[key] } : without(state.shows, key) };
+}
 /** Two names, one show ("Harbor Home Show" was renamed). Nothing stored is changed, so it can be split again. */
 export function joinShows(state, key, into) {
   const a = root(state, key), b = root(state, into);

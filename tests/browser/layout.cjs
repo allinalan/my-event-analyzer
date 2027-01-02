@@ -9,6 +9,8 @@ async function opened({ browser, site }, { to = 'season/2026', width = 1280, day
   await page.getByLabel('Open a backup file').setInputFiles(await backup(one ? now : [...last, ...now])); await page.locator('.main-nav').waitFor(); await go(page, to); return page;
 }
 const numbers = (page, fn, ...a) => page.evaluate(async ([fn, a]) => { const N = await import('/src/numbers.js'), { deviceStore } = await import('/src/store-device.js'); return N[fn]((await deviceStore().open()).state, ...a); }, [fn, a]);
+/** What is saved for a show, or null. */
+const held = (page, key) => page.evaluate(async (k) => { const { deviceStore } = await import('/src/store-device.js'), s = (await deviceStore().open()).state.shows[k]; return s ? { level: s.level, by: s.by } : null; }, key);
 const tab = (page, name) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true });
 
 run('layout', {
@@ -41,9 +43,36 @@ run('layout', {
     const page = await opened(t, { to: 'shows/2026' }), rows = (await numbers(page, 'eventRows', 2026)).filter((r) => r.orders), by = page.getByRole('columnheader', { name: 'Average order' }), first = () => page.locator('.li .c-average').first().textContent(), all = rows.map((r) => Math.round(r.average));
     await by.getByRole('button').click(); assert.equal(await first(), money(Math.max(...all))); assert.equal(await by.getAttribute('aria-sort'), 'descending'); await by.getByRole('button').click(); assert.equal(await first(), money(Math.min(...all))); assert.equal(await by.getAttribute('aria-sort'), 'ascending');
   },
-  'a show in the wrong tier is moved from its own story, and Esc closes it': async (t) => {
-    const page = await opened(t, { to: 'shows/2026/elm%20grove%20home%20show' }), pick = page.locator('.wrong'), level = () => page.evaluate(async () => { const { deviceStore } = await import('/src/store-device.js'), { levelOf } = await import('/src/shows.js'); return levelOf((await deviceStore().open()).state, 'elm grove home show').level; });
-    await pick.getByRole('button', { name: 'Traditional' }).click(); await lands(level, 'l3'); assert.match(await page.locator('.li.on .c-tier').textContent(), /Traditional/); await page.keyboard.press('Escape'); await page.locator('.story').waitFor({ state: 'detached' }); assert.equal(await at(page), '#shows/2026');
+  'a wrong tier is fixed right in the list: tap the tier, tap the right one, and undo puts it back': async (t) => {
+    const page = await opened(t, { to: 'shows/2026' }), elm = page.locator('.li', { hasText: 'Elm Grove Home Show' }), tag = elm.getByRole('button', { name: 'Elm Grove Home Show is Elite. Change its tier' }), was = await held(page, 'elm grove home show');
+    await tag.click(); const pick = page.getByRole('group', { name: 'Tier for Elm Grove Home Show' }); assert.equal(await pick.getByRole('button', { name: 'Elite' }).getAttribute('aria-pressed'), 'true'); await pick.getByRole('button', { name: 'Key' }).click();
+    await lands(() => held(page, 'elm grove home show'), { level: 'l2', by: 'you' }); await pick.waitFor({ state: 'detached' }); assert.equal(await at(page), '#shows/2026'); assert.match(await elm.locator('.c-tier').textContent(), /Key/); assert.ok(await elm.locator('.c-tier button').evaluate((e) => e === document.activeElement));
+    const said = page.locator('.said-so'); assert.match(tidy(await said.textContent()), /^Elm Grove Home Show is now Key, in every season\./); await said.getByRole('button', { name: 'Undo' }).click(); await lands(() => held(page, 'elm grove home show'), was); assert.match(await elm.locator('.c-tier').textContent(), /Elite/); assert.equal(await said.count(), 0);
+    await tag.click(); await page.keyboard.press('Escape'); await pick.waitFor({ state: 'detached' }); await tag.click(); await tag.click(); assert.equal(await pick.count(), 0); await tag.click(); await pick.getByRole('button', { name: 'Elite' }).click(); assert.equal(await pick.count(), 0); await lands(() => held(page, 'elm grove home show'), { level: 'l1', by: 'you' }); assert.equal(await said.count(), 0); assert.deepEqual(page.problems, []);
+  },
+  'under a tier, a show that does not belong there is moved out in two taps': async (t) => {
+    const page = await opened(t, { to: 'tiers/2026/l1' }), card = page.locator('.one-tier'), elm = card.locator('.li', { hasText: 'Elm Grove Home Show' }); await elm.locator('.c-tier button').click(); await page.getByRole('group', { name: 'Tier for Elm Grove Home Show' }).getByRole('button', { name: 'Key' }).click();
+    await elm.waitFor({ state: 'detached' }); await page.getByRole('group', { name: 'Tier', exact: true }).getByRole('button', { name: 'Key' }).click(); await elm.waitFor(); await page.locator('.said-so').getByRole('button', { name: 'Undo' }).click(); await elm.waitFor({ state: 'detached' }); assert.deepEqual(page.problems, []);
+  },
+  'a show a rule decided can be changed by hand, and undo gives it back to the rule': async (t) => {
+    const page = await opened(t, { to: 'shows/2026' }); await page.getByLabel('Find a show').fill('plumbers'); const row = page.locator('.li', { hasText: 'Plumbers Golf Classic' }); await row.locator('.c-tier button').click(); await page.locator('.fix').getByText(/golf.* in the name/i).waitFor(); await page.locator('.fix').getByRole('button', { name: 'Traditional' }).click(); await row.locator('.c-tier', { hasText: 'Traditional' }).waitFor();
+    await page.locator('.said-so').getByRole('button', { name: 'Undo' }).click(); await row.locator('.c-tier', { hasText: 'Industry' }).waitFor(); assert.equal(await held(page, 'plumbers golf classic'), null); assert.deepEqual(page.problems, []);
+  },
+  'the top of a story has the tier and a way to change it, and Esc closes one thing at a time': async (t) => {
+    const page = await opened(t, { to: 'shows/2026/elm%20grove%20home%20show' }), story = page.locator('.story'), change = story.getByRole('button', { name: /Change its tier/ }), pick = story.getByRole('group', { name: 'Tier for Elm Grove Home Show' });
+    assert.ok((await change.boundingBox()).y - (await story.boundingBox()).y < 130); await change.click(); await pick.waitFor(); await page.keyboard.press('Escape'); await pick.waitFor({ state: 'detached' }); assert.equal(await story.count(), 1);
+    await change.click(); await pick.getByRole('button', { name: 'Traditional' }).click(); await lands(() => held(page, 'elm grove home show'), { level: 'l3', by: 'you' }); assert.match(await page.locator('.li.on .c-tier').textContent(), /Traditional/); await page.keyboard.press('Escape'); await story.waitFor({ state: 'detached' }); assert.equal(await at(page), '#shows/2026');
+  },
+  'on a phone: two taps in the list, big enough for a thumb, and the page stays where it was': async (t) => {
+    const ctx = await t.browser.newContext({ viewport: { width: 375, height: 667 }, screen: { width: 375, height: 667 }, isMobile: true, hasTouch: true }), page = await open(t.browser, null, { context: ctx }); await page.goto(t.site.url);
+    await page.getByLabel('Open a backup file').setInputFiles(await backup([[await yearOf(2026), '2026-12-30']])); await page.locator('.main-nav').waitFor();
+    for (const to of ['shows/2026', 'tiers/2026/l3']) {
+      await go(page, to); await page.waitForTimeout(350); const row = page.locator('.li').nth(5), tag = row.locator('.c-tier button'), name = await row.locator('.c-name a').textContent(); await tag.scrollIntoViewIfNeeded(); const box = await tag.boundingBox(); assert.ok(box.height >= 44 && box.width >= 44, JSON.stringify(box));
+      const y = await page.evaluate(() => scrollY); await tag.tap(); const pick = page.getByRole('group', { name: `Tier for ${name}` }); for (const b of await pick.getByRole('button').all()) { const r = await b.boundingBox(); assert.ok(r.height >= 44 && r.x >= 0 && r.x + r.width <= 375, JSON.stringify(r)); }
+      await page.waitForTimeout(300); await pick.locator('[aria-pressed="false"]').first().tap(); const said = page.locator('.said-so'); await said.waitFor(); await page.waitForTimeout(350); const s = await said.boundingBox(), nav = await page.locator('.main-nav').boundingBox(); assert.ok(s.y + s.height <= nav.y && s.x >= 0 && s.x + s.width <= 375, JSON.stringify([s, nav]));
+      assert.equal(await at(page), '#' + to); assert.ok(Math.abs(await page.evaluate(() => scrollY) - y) < 130, to); await said.getByRole('button', { name: 'Undo' }).tap(); await said.waitFor({ state: 'detached' }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), to);
+    }
+    assert.deepEqual(page.problems, []); await ctx.close();
   },
   'which industry events count opens from one line, and Esc puts the keyboard back on it': async (t) => {
     const page = await opened(t), line = page.locator('.ask-line'); assert.equal(await page.locator('.pop').count(), 0); await line.focus(); await page.keyboard.press('Enter'); await page.locator('.pop').waitFor(); await page.keyboard.press('Escape'); await page.locator('.pop').waitFor({ state: 'detached' }); assert.ok(await line.evaluate((e) => e === document.activeElement));

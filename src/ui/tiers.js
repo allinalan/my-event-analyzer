@@ -38,12 +38,12 @@ export const Tiers = ({ app }) => {
   useEffect(() => { if (asked) setTimeout(() => up.current?.scrollIntoView({ block: 'start' }), 0); }, []);
   return html`<main>
     <${Scope} app=${app} />
-    <${Title} lead="What makes each one strong, and which shows are in it." end=${a && html`<${Keys} now=${y} before=${a.year} />`}>Tiers<//>
+    <${Title} lead="What makes each one strong, and which shows are in it. Wrong tier? Tap the tier next to the show." end=${a && html`<${Keys} now=${y} before=${a.year} />`}>Tiers<//>
     <div class="three compares">${['each', 'average', 'per'].map((id) => html`<${Compare} key=${id} rows=${own} id=${id} />`)}</div>
     <div class="picker" ref=${up}><div class="chips" role="group" aria-label="Tier">${rows.map((r) => html`<button type="button" class="chip" key=${partOfTier(r.id)} aria-pressed=${r === on ? 'true' : 'false'} onClick=${() => app.go(`tiers/${y}/${partOfTier(r.id)}`, { replace: !!asked })}>${r.label}</button>`)}</div></div>
     <section class="card one-tier" key=${partOfTier(on.id)}><div class="head split mid"><h2>${on.label}</h2><span class="muted">${count(on.all.worked, 'event')}${share !== null && `, ${Math.round(share * 100)}% of all your sales`}</span></div>
       ${on.all.worked > 0 && html`<${Figures} all=${on.all} now=${on.now} before=${on.before?.worked ? on.before : null} year=${y} upTo=${a?.upTo} />`}
-      <${EventList} app=${app} state=${st} rows=${list} year=${y} over=${ended(st, y, today())} tier=${false} compared=${on.kind === 'tier' && divsIn(st, y - 1).length > 0} none=${`No shows in ${on.label} this season.`} />
+      <${EventList} app=${app} state=${st} rows=${list} year=${y} over=${ended(st, y, today())} compared=${on.kind === 'tier' && divsIn(st, y - 1).length > 0} none=${`No shows in ${on.label} this season.`} />
     </section>
   </main>`;
 };
