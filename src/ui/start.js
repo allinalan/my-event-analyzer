@@ -41,7 +41,7 @@ export const Start = ({ app }) => {
     <section class="know" aria-labelledby="yours-h">
       <h2 id="yours-h">Your numbers stay with you</h2>
       <dl>
-        <div><dt>You pick where they live</dt><dd>${app.google ? `In your own Google Drive, or only on ${HERE}.` : `Only on ${HERE}.`} We have no server, so nothing is sent to us.</dd></div>
+        <div><dt>${app.google ? 'You pick where they live' : 'They stay right here'}</dt><dd>${app.google ? `In your own Google Drive, or only on ${HERE}.` : `Only on ${HERE}.`} We have no server, so nothing is sent to us.</dd></div>
         <div><dt>No one else gets them</dt><dd>Alan and All In Automation made this page, and even they can't see your numbers. Nobody can, unless you share your file.</dd></div>
         <div><dt>You're in control</dt><dd>Delete them anytime. The Privacy page shows how. On a shared computer, save a backup, then clear this site's data in the browser before you leave.</dd></div>
       </dl>

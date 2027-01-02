@@ -11,6 +11,7 @@ for (const width of [1280, 375]) for (const google of [true, false]) checks[`the
   assert.equal(await page.getByRole('button', { name: 'Keep it on this computer' }).count(), google ? 1 : 0);
   assert.match(await page.textContent('footer'), /A free gift from Alan Hernandez\. Not made by Vector Marketing or CUTCO\./);
   for (const name of ['This is only as accurate as your file and your tiers', 'Your numbers stay with you']) assert.ok(await page.getByRole('region', { name }).getByRole('heading', { level: 2, name }).isVisible(), name);
+  assert.equal(await page.getByText('You pick where they live').count(), google ? 1 : 0);
   const fine = await page.textContent('footer'); for (const say of ['as is', "never receives or holds them, and isn't responsible for them", 'This is not an official CUTCO or Vector page.']) assert.ok(fine.includes(say), say);
   const words = await page.textContent('main'); for (const say of ['our best guess', 'the day you exported it', "can't see your numbers"]) assert.ok(words.includes(say), say);
   assert.equal(await page.evaluate(() => fetch('https://example.com').then(() => 'open', () => 'blocked')), 'blocked');
