@@ -8,6 +8,8 @@ export const cleanName = (raw) => String(raw ?? '').replace(/^\s*[A-Za-z]{0,2}\d
 
 // not "may": May Day
 const MONTH_WORDS = 'jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december';
+/** A name that says its month already. */
+export const HAS_MONTH = new RegExp(`\\b(${MONTH_WORDS}|may)\\b`, 'i');
 const NOT_THE_SHOW = new RegExp(`\\b(19|20)\\d\\d\\b|\\b(${MONTH_WORDS})\\b|\\b\\d+(st|nd|rd|th)?\\b`, 'g');
 
 /** The words that say which show it is: no number, year, month, "18th Annual" or punctuation. May be empty. */

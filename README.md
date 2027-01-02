@@ -8,6 +8,11 @@ Run more than one division? Add every division's files. It keeps them apart, and
 It shows events, event average, orders and average order for the whole season and for every tier (Elite, Key,
 Traditional, or whatever you call yours).
 
+A show that runs at two or three times of the year (every January and every October) is a separate show for each, set against its own
+last year. One tap combines them. A market with four or more dates in a season stays one show.
+
+Fix a tier by hand and it points out other shows that look like it. It only asks; nothing moves without a tap.
+
 Industry events (golf tournaments, trade shows) have a list of their own, and you choose which ones count: all, some or none.
 
 Open it at https://analyzer.allinautomation.com

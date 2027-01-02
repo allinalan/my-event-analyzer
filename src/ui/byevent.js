@@ -3,7 +3,7 @@ import { useLayoutEffect } from '../../vendor/preact-htm.js';
 import { divsIn, eventRows, groups } from '../numbers.js';
 import { alike } from '../names.js';
 import { ended, industry, industryElsewhere, story } from '../review.js';
-import { alsoCalled } from '../shows.js';
+import { alsoCalled, monthOf, namesOf, partOf, partsOf } from '../shows.js';
 import { joinShows, setCost, setCounted, setRate, unjoin } from '../state.js';
 import { EventList, finds } from './eventlist.js';
 import { html, Find, useEffect, useRef, useState, Button, Change, Few, MONTHS, Scope, Split, TierFix, TierTag, Title, Typed, count, day, listed, money, span, today, whose, yearAt } from './parts.js';
@@ -81,6 +81,7 @@ const Story = ({ app, state, r, year, rows }) => {
   const s = story(state, r.key, year), last = Math.max(...s.years.map((x) => x.year)), years = s.years.filter((x) => x.year > last - 4), most = Math.max(1, ...years.map((x) => x.sales)), over = ended(state, year, today()), [first, rank] = told(r, s, year, over);
   const here = s.years.find((x) => x.year === year), was = s.years.find((x) => x.year === year - 1), whole = r.dates && was?.dates && !r.than ? was : null, avg = (x) => (x?.orders > 0 ? x.sales / x.orders : null), kept = (r.now * state.rate) / 100, cost = s.cost;
   const also = alsoCalled(state, r.key, r.name), { fresh, pairs, maybe } = renamed(rows, r), booths = years.filter((x) => x.booth !== null);
+  const times = partsOf(state, r.key).filter((k) => k !== r.key), one = new Set(namesOf(state, r.key)), together = times.filter((k) => one.has(k)), apart = times.filter((k) => !one.has(k)), name = (k) => MONTHS[monthOf(state, k)];
   const go = (key) => app.go(`shows/${year}/${encodeURIComponent(key)}`, { replace: true });
   // the one that ran this year keeps its name
   const join = (to) => { const [from, into] = fresh ? [to, r.key] : [r.key, to]; app.change((x) => joinShows(x, from, into)); if (into !== r.key) go(into); };
@@ -98,6 +99,8 @@ const Story = ({ app, state, r, year, rows }) => {
       <label class="pair rate"><span>Booth cost</span><${Cost} app=${app} r=${r} year=${year} cost=${cost} /></label>
       ${cost !== null && html`<div class="pair"><strong>${kept >= cost ? 'Left after the booth' : 'Didn\'t pay for the booth'}</strong><strong class=${kept >= cost ? 'num up' : 'num down'}>${money(kept - cost)}</strong></div>`}
       ${cost === null && html`<p class="muted small">Type in what the booth cost to see what was left. VectorConnect's file doesn't include it.</p>`}</div>`}
+    ${apart.length > 0 && html`<div class="maybe"><span>The same show name also runs in ${listed(apart.map(name))}.</span> <${Button} kind="slim" onClick=${() => app.change((x) => apart.reduce((s, k) => joinShows(s, k, r.key), x))}>Combine them<//></div>`}
+    ${together.length > 0 && html`<div class="maybe"><span>${listed([...together, ...(partOf(r.key) ? [r.key] : [])].sort((a, b) => partOf(a) - partOf(b)).map(name))} are combined here.</span> <${Button} kind="slim" onClick=${() => app.change((x) => together.reduce((s, k) => unjoin(s, k), x))}>Split them<//></div>`}
     ${(also.length > 0 || pairs.length > 0) && html`<div class="stack tight">
       ${also.map((a) => html`<div class="muted small" key=${a.key}>Also called ${a.name} <${Button} kind="link" aria-label=${`Split ${a.name} off again`} onClick=${() => app.change((x) => unjoin(x, a.key))}>Split<//></div>`)}
       ${maybe && html`<div class="maybe"><span>${fresh ? `Was it ${maybe.name} in ${year - 1}?` : `Is it ${maybe.name} now?`}</span> <${Button} kind="slim" aria-label=${`Yes, same show: ${maybe.name}`} onClick=${() => join(maybe.key)}>Yes, same show<//></div>`}

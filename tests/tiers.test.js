@@ -8,7 +8,7 @@ import { ev, file } from './made-up.js';
 /** Two Elite dates and a Key in both years; this year a service event, a booking that sold nothing, and a show after the last finished month. */
 function made() {
   const last = [ev('1', 'Pine Home Show', '2025-02-02', 8000, 10), ev('2', 'Lake Expo', '2025-03-03', 3000, 6), ev('3', 'Old Fair', '2025-04-04', 1000, 2), ev('4', 'Winter Market', '2025-12-12', 9000, 9)];
-  const now = [ev('11', 'Pine Home Show', '2026-02-02', 9000, 9), ev('12', 'Pine Home Show', '2026-08-08', 3000, 6), ev('13', 'Lake Expo', '2026-03-03', 2000, 5), ev('14', 'Sharpening Service Event', '2026-05-05', 500, 2), ev('15', 'Lake Expo', '2026-06-06', 0, 0), ev('16', 'Winter Market', '2026-12-12', 5000, 4)];
+  const now = [ev('11', 'Pine Home Show', '2026-02-02', 9000, 9), ev('12', 'Pine Home Show', '2026-03-08', 3000, 6), ev('13', 'Lake Expo', '2026-03-03', 2000, 5), ev('14', 'Sharpening Service Event', '2026-05-05', 500, 2), ev('15', 'Lake Expo', '2026-06-06', 0, 0), ev('16', 'Winter Market', '2026-12-12', 5000, 4)];
   let s = addFile(addFile(emptyState(), file(last, '2026-01-10')).state, file(now, '2026-12-15')).state;
   for (const [key, level] of [['pine home show', 'l1'], ['lake expo', 'l2'], ['old fair', 'l3'], ['winter market', 'l3']]) s = setShow(s, key, level, 'you');
   return s;
@@ -38,7 +38,7 @@ test('the tiers and everything else add up to the season', () => {
 
 test('every show has the same averages, over the dates that sold', () => {
   const r = eventRows(made(), 2026), pine = r.find((x) => x.key === 'pine home show'), lake = r.find((x) => x.key === 'lake expo');
-  assert.deepEqual([pine.now, pine.dates, pine.each, pine.orders, pine.average, pine.months], [12000, 2, 6000, 15, 800, [1, 7]]);
+  assert.deepEqual([pine.now, pine.dates, pine.each, pine.orders, pine.average, pine.months], [12000, 2, 6000, 15, 800, [1, 2]]);
   assert.deepEqual([lake.dates, lake.each], [1, 2000]);
 });
 

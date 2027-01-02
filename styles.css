@@ -198,6 +198,9 @@ select.same, select.field { padding-right: 2.25rem; background: var(--card) url(
 .tag .badge { display: inline-flex; align-items: center; gap: .375rem; transition: box-shadow .15s, transform .1s ease-out; } .tag .change { display: inline; } .tag .badge.kind { padding: 2px .625rem; box-shadow: inset 0 0 0 1px #C7C7CC; } .tag:active .badge { transform: scale(.96); } .tag svg { flex: none; opacity: .7; transition: transform .25s var(--ease); } .tag[aria-expanded="true"] svg { transform: rotate(180deg); }
 .fix { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s4); border-radius: var(--in); background: var(--page); scroll-margin: 5.5rem 0 1rem; } .fix .seg > * { padding: 0 .875rem; } .sub + .fix { margin-top: var(--s3); } .evs .fix-row > td { padding: 0 0 var(--s4); border: 0; text-align: left; }
 .said-so { position: fixed; z-index: 40; left: 50%; bottom: 1.5rem; transform: translateX(-50%); display: flex; align-items: center; gap: var(--s4); width: max-content; max-width: min(34rem, calc(100vw - 2rem)); padding: .375rem .5rem .375rem 1.25rem; border-radius: var(--s4); background: var(--ink); color: #FFFFFF; font-size: var(--small); line-height: 1.35; box-shadow: 0 .75rem 2rem rgba(0, 0, 0, .25); } .said-so span { overflow-wrap: anywhere; }
+/* others that look like the one just fixed */
+.asks { position: fixed; z-index: 35; right: 1.5rem; bottom: 1.5rem; display: flex; flex-direction: column; gap: var(--s4); width: 30rem; max-height: min(40rem, calc(100vh - 7rem)); overflow-y: auto; overscroll-behavior: contain; padding: var(--s6); border-radius: var(--round); background: var(--card); box-shadow: 0 0 0 1px rgba(0, 0, 0, .06), 0 1.25rem 3.5rem rgba(0, 0, 0, .22); } .asks:focus { outline: none; } .asks h2 { font-size: 1.375rem; letter-spacing: -.02em; } .asks .seg { flex-wrap: wrap; overflow: visible; } .asks .seg > * { padding: 0 .875rem; }
+.said-so .more { margin-left: calc(-1 * var(--s3)); }
 .said-so button { flex: none; min-height: 2.75rem; padding: 0 var(--s3); border: 0; border-radius: var(--in); background: none; color: #FFB68A; font-weight: 600; cursor: pointer; }
 .cols3 { display: flex; align-items: flex-end; gap: var(--s4); height: 10.5rem; border-bottom: 1px solid #D1D1D6; }
 .cols3 > div { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; font-weight: 600; }
@@ -393,7 +396,7 @@ button.mrow { cursor: pointer; }  .mrow .r { text-align: right; } button.mrow.on
 .paper.tight .months { background: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px 27.5px) 0 0 / 100% 111px no-repeat; }
 @media print {
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  body { background: #FFFFFF; } .top, .main-nav, footer, .ask, .said-so, .no-print { display: none; } main, .desk { display: block; max-width: none; margin: 0; padding: 0; overflow: visible; border-radius: 0; background: none; }
+  body { background: #FFFFFF; } .top, .main-nav, footer, .ask, .said-so, .asks, .no-print { display: none; } main, .desk { display: block; max-width: none; margin: 0; padding: 0; overflow: visible; border-radius: 0; background: none; }
   .paper { min-height: 1040px; zoom: 1 !important; }
 }
 
@@ -424,6 +427,7 @@ button.mrow { cursor: pointer; }  .mrow .r { text-align: right; } button.mrow.on
 .thumb { transition: transform .4s var(--ease); }
 @media (prefers-reduced-motion: no-preference) {
   main { animation: arrive .35s var(--ease) both; }
+  .asks { animation: fade .25s ease-out both; }
   .said-so { animation: fade .2s ease-out both; } .fix { animation: fade .2s ease-out both; }
   .pane { animation: beside .4s var(--ease) both; } @media (max-width: 820px) { .pane { animation: fade .25s ease-out both; } } .pop { animation: open .25s var(--ease) both; } .one-tier { animation: fade .25s ease-out both; }
   .hbar i { transform-origin: 0 50%; animation: grow .6s var(--ease) both; }
@@ -480,6 +484,8 @@ button.mrow { cursor: pointer; }  .mrow .r { text-align: right; } button.mrow.on
   .evs .c-name > .dates { display: none; } .facts { display: block; margin-top: 2px; } .facts { white-space: normal; } .evs .c-name a { display: inline; } .sorts { display: flex; align-items: center; gap: var(--s3); font-size: var(--small); } .sorts .same { flex: 1; width: auto; }
   .shows.picked .of-list, .shows.picked .scope, .shows.picked .title, .shows.picked .list-card { display: none; } .picked .lists { grid-template-columns: minmax(0, 1fr); } .pane { position: static; max-height: none; overflow: visible; } .pane::after { display: none; }
   .evs tr > .c-tier { display: block; grid-column: 1; grid-row: 3; margin-top: var(--s2); } .evs .c-tier .tag { margin: -.375rem 0 -.625rem; } .evs tr.fix-row { display: block; padding: 0 0 .875rem; border: 0; } .evs tr.fix-row > td { display: block; } .fix { scroll-margin-bottom: calc(5rem + env(safe-area-inset-bottom)); } .fix .seg.levels { display: flex; flex-wrap: wrap; overflow: visible; } .fix .seg.levels > * { flex: 1 1 auto; }
+  .asks { left: var(--side); right: var(--side); bottom: calc(4.75rem + env(safe-area-inset-bottom)); width: auto; max-height: calc(100vh - 9rem); max-height: calc(100dvh - 9rem); padding: 1.25rem; }
+  .said-so { flex-wrap: wrap; gap: 0 var(--s4); } .said-so span { flex: 1 1 60%; } .said-so .more { flex: 1 0 100%; margin: 0 0 0 calc(-1 * var(--s3) + 2px); text-align: left; }
   .said-so { bottom: calc(4.75rem + env(safe-area-inset-bottom)); width: calc(100vw - 2 * var(--side)); justify-content: space-between; }
   .close { position: static; align-self: flex-start; margin: -.5rem 0 -1rem; padding: 0; } .story h2 { padding-right: 0; }
   .list-card .seg { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .list-card .seg > * { flex: none; white-space: nowrap; }

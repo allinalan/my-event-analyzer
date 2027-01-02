@@ -1,6 +1,7 @@
 // Events into shows: which events are the same show, whether it is a show at all, and its level.
-import { showKey, titleOf, words } from './names.js';
+import { HAS_MONTH, showKey, titleOf, words } from './names.js';
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const GROUPS = ['service', 'industry', 'realtor', 'mall', 'other'];
 
 // ---- divisions. The first one's keys are plain; another's have its id in front: "d2:elm grove fair", "d2:2026" ----
@@ -9,9 +10,13 @@ const TAG = /^(d\d+):/;
 export const divOf = (event) => event.div ?? FIRST;
 export const divOfKey = (key) => key.match(TAG)?.[1] ?? FIRST;
 export const mark = (div) => (div === FIRST ? '' : `${div}:`);
-const bare = (key) => key.replace(TAG, '');
+const PART = /@(\d{1,2})$/;
+/** The time of the year in a key, as a month's number, or 0. See times.js. */
+export const partOf = (key) => Number(key.match(PART)?.[1] ?? 0);
+export const baseOf = (key) => key.replace(PART, '');
+const bare = (key) => baseOf(key.replace(TAG, ''));
 /** Which show an event is, before any joining by hand. */
-export const showOf = (event) => mark(divOf(event)) + showKey(event.name);
+export const showOf = (event) => mark(divOf(event)) + showKey(event.name) + (event.part ? `@${event.part}` : '');
 
 /** Worked = it sold something or took an order. Everything else was only booked. */
 export const worked = (e) => e.sales.total !== 0 || e.orders.total !== 0;
@@ -29,14 +34,26 @@ export const namesOf = (state, key) => [key, ...Object.keys(state.same).filter((
 /** Gives what to call an event's show: every name it was filed under decides how much of this one is the date. */
 export function titles(state) {
   const by = new Map(); for (const e of Object.values(state.events)) { const k = showOf(e); by.set(k, (by.get(k) || new Set()).add(e.name)); }
-  return (e) => titleOf([...by.get(showOf(e)), e.name]);
+  const times = new Map(); for (const k of by.keys()) if (partOf(k)) { const b = baseOf(k); times.set(b, [...(times.get(b) || []), k]); }
+  return (e) => {
+    const name = titleOf([...by.get(showOf(e)), e.name]), key = showOf(e);
+    // the month tells two times of the year apart, unless the name has one or all of them were combined
+    return e.part && !HAS_MONTH.test(name) && (times.get(baseOf(key)).length < 2 || times.get(baseOf(key)).some((k) => root(state, k) !== root(state, key))) ? `${name} (${MONTHS[e.month]})` : name;
+  };
 }
+/** Every time of the year a show's name runs, this one included: their keys, in order. Empty when it is just one show. */
+export function partsOf(state, key) {
+  if (!partOf(key)) return [];
+  const base = baseOf(key); return [...new Set(Object.values(state.events).map(showOf).filter((k) => partOf(k) && baseOf(k) === base))].sort((a, b) => partOf(a) - partOf(b));
+}
+/** The month a show last ran in, 0 to 11. */
+export const monthOf = (state, key) => Object.values(state.events).filter((e) => showOf(e) === key).reduce((a, b) => (b.start > a.start ? b : a)).month;
 
 /** The names a show was joined from, as the files spell them: [{ key, name }], where key is what splits it off again. */
 export function alsoCalled(state, key, shown) {
-  const [own, ...others] = namesOf(state, key); if (!others.length) return [];
+  const [own, ...rest] = namesOf(state, key), others = rest.filter((k) => baseOf(k) !== baseOf(own)); if (!others.length) return [];
   const spelled = new Map(); for (const e of Object.values(state.events)) { const k = showOf(e), was = spelled.get(k); if (!was || e.start > was.start) spelled.set(k, e); }
-  const title = titles(state), say = (k) => (spelled.has(k) ? title(spelled.get(k)) : bare(k)), now = mark(divOfKey(key)) + showKey(shown);
+  const title = titles(state), say = (k) => (spelled.has(k) ? title(spelled.get(k)) : bare(k)), now = others.find((k) => say(k) === shown) ?? mark(divOfKey(key)) + showKey(shown);
   return others.map((k) => ({ key: k, name: say(k === now ? own : k) }));
 }
 

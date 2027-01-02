@@ -4,6 +4,7 @@ import { html, render, useState, useEffect, useRef } from '../../vendor/preact-h
 import { closed, season, seasonYears } from '../numbers.js';
 import { divOfKey, levelOf, ruleFor } from '../shows.js';
 import { countIndustry, putBack, setShow } from '../state.js';
+import { likeIt } from '../quiz.js';
 import { industrySum } from '../review.js';
 
 export { html, render, useState, useEffect, useLayoutEffect, useRef };
@@ -196,10 +197,12 @@ export const Kind = ({ state, level, children }) => (KIND[level] ? html`<span cl
 
 // ---- a show in the wrong tier: its tier is a button wherever the show is, and the right one is the next tap ----
 const IS_NOW = { service: 'a service event', industry: 'an industry event', realtor: 'a realtor event', mall: 'a mall event', other: 'not a show' };
-/** Moves a show for good, says so, and offers to undo it. r: a row from eventRows. */
-function move(app, r, to) {
-  const was = app.state; app.change((s) => setShow(s, r.key, to, 'you'));
-  if (to !== r.level) app.say({ text: `${r.name} is now ${IS_NOW[to] ?? nameOf(was, to)}, in every season.`, undo: () => app.change((s) => putBack(s, r.key, was)) });
+/** Moves a show for good, says so, and offers to undo it. Then it looks for others like it, to ask about. r: { key, name, level }. */
+export function move(app, r, to) {
+  const was = app.state; app.asks = null; app.change((s) => setShow(s, r.key, to, 'you')); if (to === r.level) return;
+  const said = { text: `${r.name} is now ${IS_NOW[to] ?? nameOf(was, to)}, in every season.`, undo: () => app.change((s) => putBack(s, r.key, was)) }, at = app.state; app.say(said);
+  // after the change is on screen: it takes a moment
+  setTimeout(() => { if (app.said !== said || app.state !== at) return; const asks = likeIt(at, r.key).filter((a) => !app.leftAlone.has(a.key)); if (asks.length) app.say({ ...said, asks }); }, 30);
 }
 /** A show's tier as a button. onTap(button): the button gets the keyboard back when the choices close. */
 export const TierTag = ({ state, r, open, onTap, children }) => {
@@ -217,7 +220,18 @@ export const TierFix = ({ app, state, r, from, done }) => {
     <${LevelPicker} levels=${state.levels} more=${more} value=${r.level} label=${`Tier for ${r.name}`} onPick=${(id) => { move(app, r, id); close(); }} /></div>`;
 };
 /** What just happened, with a way to undo it, for a few seconds. */
-export const Said = ({ app }) => html`<div role="status">${app.said && html`<div class="said-so" key=${app.said.text}><span>${app.said.text}</span><button type="button" onClick=${() => { const { undo } = app.said; app.say(null); undo(); }}>Undo</button></div>`}</div>`;
+export const Said = ({ app }) => html`<div role="status">${app.said && html`<div class="said-so" key=${app.said.text}><span>${app.said.text}</span><button type="button" onClick=${() => { const { undo } = app.said; app.say(null); undo(); }}>Undo</button>${app.said.asks && html`<button type="button" class="more" onClick=${() => { app.asks = app.said.asks; app.say(null); }}>${app.said.asks.length === 1 ? 'Check 1 like it' : `Check ${app.said.asks.length} like it`}</button>`}</div>`}</div>`;
+/** The shows a change put in doubt, one tap each. Every answer is theirs for good, and teaches the next guess. */
+export const Asks = ({ app }) => {
+  const asks = app.asks, st = app.state, box = useRef(null), [said, setSaid] = useState({});
+  const close = () => { for (const a of asks) if (!said[a.key]) app.leftAlone.add(a.key); app.asks = null; app.redraw(); };
+  useLayoutEffect(() => { box.current.focus({ preventScroll: true }); const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }; addEventListener('keydown', esc, true); return () => removeEventListener('keydown', esc, true); });
+  const one = new Set(asks.map((a) => a.to)).size === 1, title = one ? (asks.length === 1 ? `Is this one ${nameOf(st, asks[0].to)} too?` : `Are these ${nameOf(st, asks[0].to)} too?`) : 'Which tier are these?', left = asks.filter((a) => !said[a.key]).length;
+  const button = (a, { id, name }, i) => html`<button type="button" key=${id} class=${levelClass(i, st.levels.length)} aria-pressed=${said[a.key] === id ? 'true' : 'false'} onClick=${() => { setSaid({ ...said, [a.key]: id }); app.change((s) => setShow(s, a.key, id, 'you')); }}>${name}</button>`;
+  return html`<section class="asks" role="dialog" aria-label=${title} tabindex="-1" ref=${box}><div><h2>${title}</h2><p class="muted small">Going by what you picked. Nothing changes unless you tap it.</p></div>
+    <div class="list">${asks.map((a) => html`<${Row} key=${a.key} name=${a.show.name} sub=${[whose(st, a.key), about(a.show), a.like === 'name' ? `A name like ${a.as}` : `Sells like your ${nameOf(st, a.to)} shows`].filter(Boolean).join(' · ')}><div class="seg levels" role="group" aria-label=${`Tier for ${a.show.name}`}>${st.levels.map((l, i) => button(a, l, i))}</div><//>`)}</div>
+    <div class="split mid"><span class="muted small">${left === asks.length ? '' : left ? `${left} left` : 'Thanks. We\'ll remember.'}</span><${Button} kind=${left ? '' : 'primary'} onClick=${close}>${left === asks.length ? 'Not now' : 'Done'}<//></div></section>`;
+};
 /** One decimal, for orders per event. */
 export const tenth = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 /** The six numbers every tier and every season has: [name, where it is, how it is written]. */

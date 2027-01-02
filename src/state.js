@@ -1,5 +1,6 @@
 // Everything a coordinator has, in one object. Nothing is changed in place: every function gives back a new one.
 import { FileProblem } from './export.js';
+import { arrange, versioned } from './times.js';
 import { FIRST, divOf, divOfKey, keyOf, kindOf, mark, namesOf, root, showOf, worked } from './shows.js';
 
 export const MOST_LEVELS = 5, FEWEST_LEVELS = 2;
@@ -61,7 +62,8 @@ export function addFile(state, file, div = FIRST, made = false) {
     const id = NUMBERED.test(e.id) ? e.id : mark(div) + e.id, at = state.events[id] ? divOf(state.events[id]) : div;
     // another division's own file is newer than this one: its numbers stay
     if (at !== div && file.exported < (state.seasons[mark(at) + e.year]?.asOf ?? '')) return state.events[id];
-    return at === FIRST ? (id === e.id ? e : { ...e, id }) : { ...e, id, div: at };
+    const part = state.events[id]?.part; // the time of the year it was sorted under
+    return { ...e, id, ...(at !== FIRST && { div: at }), ...(part && { part }) };
   }) };
   const elsewhere = file.events.filter((e) => divOf(e) !== div).map((e) => e.id), here = { ...file, events: file.events.filter((e) => divOf(e) === div) };
   const ours = (events) => Object.values(events).filter((e) => divOf(e) === div), key = (y) => mark(div) + y;
@@ -84,7 +86,7 @@ export function addFile(state, file, div = FIRST, made = false) {
   const division = inside.length >= 10 && (inside.length - gone.length) * 2 < inside.length;
   const older = known.some((e) => file.exported < (state.seasons[key(e.year)]?.asOf ?? ''));
   return {
-    state: { ...state, events, seasons, undo: { years: file.years, div, before, seasons: state.seasons, ...(made && { made }) } },
+    state: arrange({ ...state, events, seasons, undo: { years: file.years, div, before, seasons: state.seasons, ...(made && { made }) } }),
     summary: { years: file.years, added: file.events.length - known.length, updated: known.length, missing: gone.filter(worked).map((e) => e.id), elsewhere, doubt: division ? 'division' : older ? 'older' : null },
   };
 }
@@ -93,7 +95,7 @@ export function addFile(state, file, div = FIRST, made = false) {
 export function takeOut(state, ids) {
   const real = ids.filter((id) => state.events[id]);
   const undo = state.undo && { ...state.undo, before: { ...Object.fromEntries(real.map((id) => [id, state.events[id]])), ...state.undo.before } };
-  return { ...state, events: without(state.events, ...real), undo };
+  return arrange({ ...state, events: without(state.events, ...real), undo });
 }
 
 /** Puts events and seasons back to how they were before the last file. Levels, rules and costs stay. */
@@ -102,22 +104,20 @@ export function undoLast(state) {
   const { before, seasons } = state.undo, back = Object.entries(before).filter(([, e]) => e);
   const next = { ...state, events: { ...without(state.events, ...Object.keys(before)), ...Object.fromEntries(back) }, seasons, undo: null };
   // a division made for that file goes with it; one that was only empty keeps its name and levels
-  return state.undo.made ? removeDivision(next, state.undo.div) : next;
+  return arrange(state.undo.made ? removeDivision(next, state.undo.div) : next);
 }
 
 /** Takes one division's year out. */
 export function removeSeason(state, year, div = FIRST) {
   const costs = Object.fromEntries(Object.entries(state.costs[year] || {}).filter(([k]) => divOfKey(k) !== div)), rest = without(state.costs, String(year));
-  return {
+  return arrange({
     ...state, undo: null, seasons: without(state.seasons, mark(div) + year), costs: Object.keys(costs).length ? { ...rest, [year]: costs } : rest,
     events: Object.fromEntries(Object.entries(state.events).filter(([, e]) => e.year !== year || divOf(e) !== div)),
-  };
+  });
 }
 
 // ---- divisions ----
 
-// a page from before divisions can't read a file that has them, and says so when it sees a 2
-const versioned = (state) => ({ ...state, v: state.divisions.every((d) => d.id === FIRST) ? 1 : 2 });
 export const addDivision = (state, name) => versioned({ ...state, divisions: [...state.divisions, { id: `d${Math.max(1, ...state.divisions.map((d) => Number(d.id.slice(1)))) + 1}`, name: name.trim() }] });
 export const nameDivision = (state, id, name) => (name.trim() ? { ...state, divisions: state.divisions.map((d) => (d.id === id ? { ...d, name: name.trim() } : d)) } : state);
 
@@ -169,7 +169,7 @@ export function parseState(text) {
   let s = null;
   try { s = JSON.parse(text); } catch { /* not JSON: refused below */ }
   if (!s || s.app !== 'my-event-analyzer') throw new FileProblem('This isn\'t a My Event Analyzer file. Look for the one named "My Event Analyzer".');
-  if (s.v > 2) throw Object.assign(new FileProblem('This file was saved by a newer version of this page. Reload the page, then open it again.'), { newer: true });
+  if (s.v > 3) throw Object.assign(new FileProblem('This file was saved by a newer version of this page. Reload the page, then open it again.'), { newer: true });
   const five = (b) => b && ['total', 'booth', 'sc', 'fl', 'other'].every((k) => Number.isFinite(b[k])), map = (m) => m && typeof m === 'object' && !Array.isArray(m);
   const day = (d) => /^\d{4}-\d\d-\d\d$/.test(d);
   // saved before industry events had a place of their own
@@ -181,7 +181,7 @@ export function parseState(text) {
     && [full.events, full.seasons, full.shows, full.same, full.costs].every(map)
     && Object.entries(full.events).every(([id, e]) => e?.id === id && ids.includes(divOf(e)) && typeof e.name === 'string' && day(e.start) && day(e.end) && Number.isInteger(e.year) && e.month >= 0 && e.month <= 11 && five(e.sales) && five(e.orders));
   if (!fine) throw new FileProblem('This file is damaged, so nothing was changed. Open an older copy of it, or drop your VectorConnect files in again.');
-  return full;
+  return arrange(full);
 }
 
 // ---- levels ----
@@ -237,7 +237,7 @@ export function joinShows(state, key, into) {
   const a = root(state, key), b = root(state, into);
   return a === b ? state : { ...state, same: { ...state.same, [a]: b } };
 }
-export const unjoin = (state, key) => ({ ...state, same: without(state.same, key) });
+export const unjoin = (state, key) => arrange({ ...state, same: without(state.same, key) });
 
 /** What a show cost in one season; null clears it. */
 export function setCost(state, year, key, amount) {

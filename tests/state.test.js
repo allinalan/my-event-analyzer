@@ -148,7 +148,7 @@ test('parseState reads back what was saved', () => {
 test('parseState refuses what is not ours, what is damaged, and a newer version', () => {
   const says = (text, about) => assert.throws(() => parseState(text), (e) => e instanceof FileProblem && about.test(e.say));
   says('hello', /isn't a My Event Analyzer file/); says('{"a":1}', /isn't a My Event Analyzer file/); says('null', /isn't a My Event Analyzer file/);
-  says(JSON.stringify({ ...emptyState(), v: 3 }), /newer version/);
+  says(JSON.stringify({ ...emptyState(), v: 4 }), /newer version/);
   says(JSON.stringify({ ...emptyState(), events: { 1: { id: '1', name: 'A' } } }), /damaged/);
   says(JSON.stringify({ ...emptyState(), levels: [] }), /damaged/);
 });
