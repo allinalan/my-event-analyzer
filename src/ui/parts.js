@@ -160,7 +160,7 @@ export const LevelPicker = ({ levels, value, onPick, label, more = [] }) => html
   ${more.map((l) => html`<button type="button" key=${l.id} class="level other" aria-pressed=${value === l.id ? 'true' : 'false'} onClick=${() => onPick(l.id)}>${l.name}</button>`)}
 </div>`;
 /** "Mar · about $18,900", or "10 times a year · about $900 each". */
-export const about = (show) => { if (show.x === 0) return `${MONTHS[show.month]} · no sales`; const x = money(show.x >= 1000 ? Math.round(show.x / 100) * 100 : show.x); return show.n > 1 ? `${show.n} times a year · about ${x} each` : `${MONTHS[show.month]} · about ${x}`; };
+export const about = (show) => { if (show.x === 0) return `${MONTHS[show.month]} · no sales`; const x = money(show.x >= 1000 ? Math.round(show.x / 100) * 100 : show.x); const each = show.days > 1 && show.perDay !== null ? `, ${money(show.perDay)} a day` : ''; return show.n > 1 ? `${show.n} times a year · about ${x} each${each}` : `${MONTHS[show.month]} · ${each ? `${count(Math.round(show.days), 'day')} · ` : ''}about ${x}${each}`; };
 /** A show and its level, one line of a list. */
 export const Row = ({ name, sub, children }) => html`<div class="row"><div class="who"><div class="strong">${name}</div>${sub && html`<div class="muted small">${sub}</div>`}</div>${children}</div>`;
 /** The first few of a long list, and a button for the rest. */
@@ -214,9 +214,10 @@ export const TierFix = ({ app, state, r, from, done }) => {
   const box = useRef(null), at = levelOf(app.state, r.key), rule = at?.by === 'rule' && ruleFor(app.state, r.key);
   const close = () => { done(); requestAnimationFrame(() => from?.isConnected && from.focus({ preventScroll: true })); };
   useLayoutEffect(() => { box.current.querySelector('[aria-pressed="true"], button').focus({ preventScroll: true }); box.current.scrollIntoView({ block: 'nearest' }); }, []);
+  useEffect(() => { if (app.said) app.say(null); }, []); // the last message would cover the choices on a phone
   // what it is now is always one of the choices, so it can be seen and kept
   const more = OUT.some((o) => o.id === r.level) || !KIND[r.level] ? OUT : [...OUT, NOT_SHOWS.find((k) => k.id === r.level)];
-  return html`<div class="fix" ref=${box} onKeyDown=${(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}><p class="small"><strong>Tap the right one.</strong> <span class="muted">${at?.by === 'you' ? 'You picked this one.' : rule ? `Now it goes by your rule: “${rule.word}” in the name.` : at ? 'This one is our guess.' : ''}</span></p>
+  return html`<div class="fix" ref=${box} onKeyDown=${(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}><p class="small"><strong>Tap the right one.</strong> <span class="muted">${at?.by === 'you' ? 'You picked this one.' : rule ? `Now it goes by your rule: “${rule.word}” in the name.` : at ? 'This one is our guess.' : ''}</span>${r.days > 1 && r.perDay > 0 && html`<span class="muted of">It sold ${money(r.perDay)} a day${r.dates === 1 ? ` over ${r.days} days` : ''}.</span>`}</p>
     <${LevelPicker} levels=${state.levels} more=${more} value=${r.level} label=${`Tier for ${r.name}`} onPick=${(id) => { move(app, r, id); close(); }} /></div>`;
 };
 /** What just happened, with a way to undo it, for a few seconds. */
@@ -226,7 +227,7 @@ export const Asks = ({ app }) => {
   const asks = app.asks, st = app.state, box = useRef(null), [said, setSaid] = useState({});
   const close = () => { for (const a of asks) if (!said[a.key]) app.leftAlone.add(a.key); app.asks = null; app.redraw(); };
   useLayoutEffect(() => { box.current.focus({ preventScroll: true }); const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }; addEventListener('keydown', esc, true); return () => removeEventListener('keydown', esc, true); });
-  const one = new Set(asks.map((a) => a.to)).size === 1, title = one ? (asks.length === 1 ? `Is this one ${nameOf(st, asks[0].to)} too?` : `Are these ${nameOf(st, asks[0].to)} too?`) : 'Which tier are these?', left = asks.filter((a) => !said[a.key]).length;
+  const title = `${asks.length === 1 ? 'Is this one' : 'Are these'} ${nameOf(st, asks[0].to)} too?`, left = asks.filter((a) => !said[a.key]).length;
   const button = (a, { id, name }, i) => html`<button type="button" key=${id} class=${levelClass(i, st.levels.length)} aria-pressed=${said[a.key] === id ? 'true' : 'false'} onClick=${() => { setSaid({ ...said, [a.key]: id }); app.change((s) => setShow(s, a.key, id, 'you')); }}>${name}</button>`;
   return html`<section class="asks" role="dialog" aria-label=${title} tabindex="-1" ref=${box}><div><h2>${title}</h2><p class="muted small">Going by what you picked. Nothing changes unless you tap it.</p></div>
     <div class="list">${asks.map((a) => html`<${Row} key=${a.key} name=${a.show.name} sub=${[whose(st, a.key), about(a.show), a.like === 'name' ? `A name like ${a.as}` : `Sells like your ${nameOf(st, a.to)} shows`].filter(Boolean).join(' · ')}><div class="seg levels" role="group" aria-label=${`Tier for ${a.show.name}`}>${st.levels.map((l, i) => button(a, l, i))}</div><//>`)}</div>

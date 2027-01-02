@@ -20,6 +20,13 @@ export const showOf = (event) => mark(divOf(event)) + showKey(event.name) + (eve
 
 /** Worked = it sold something or took an order. Everything else was only booked. */
 export const worked = (e) => e.sales.total !== 0 || e.orders.total !== 0;
+const LONGEST = 14; // days. A longer line is a month of weekends, not a show open every day
+const lasted = (e) => Math.round((Date.parse(e.end) - Date.parse(e.start)) / 864e5) + 1;
+/** days: how long a date runs, on average. perDay: what it sold on each day, null when the file can't say. */
+export function daily(events) {
+  const all = events.map(lasted), short = all.length > 0 && all.every((d) => d >= 1 && d <= LONGEST), sum = all.reduce((t, d) => t + Math.min(LONGEST, Math.max(1, d)), 0);
+  return { days: all.length ? sum / all.length : 1, perDay: short ? events.reduce((t, e) => t + e.sales.total, 0) / sum : null };
+}
 
 /** Follows shows joined by hand to the one they were joined into. */
 export function root(state, key) {
@@ -89,7 +96,7 @@ export function everyShow(state, year, booked = false) {
   }
   return [...by].map(([key, events]) => {
     const last = events.reduce((a, b) => (b.start > a.start ? b : a)), seasons = new Set(events.map((e) => e.year)).size;
-    return { key, div: divOfKey(key), name: title(last), x: events.reduce((t, e) => t + e.sales.total, 0) / events.length, n: Math.round(events.length / seasons), dates: events.length, seasons, month: last.month };
+    return { key, div: divOfKey(key), name: title(last), x: events.reduce((t, e) => t + e.sales.total, 0) / events.length, n: Math.round(events.length / seasons), dates: events.length, seasons, month: last.month, ...daily(events) };
   }).sort((a, b) => b.x - a.x || (a.key < b.key ? -1 : 1));
 }
 /** Only the shows: service events, realtors, malls and others left out. */

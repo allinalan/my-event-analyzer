@@ -1,5 +1,5 @@
 // A season in numbers, and next to the one before it. Only months that are over in both are compared.
-import { GROUPS, costOf, divOf, divOfKey, keyOf, kindOf, levelOf, mark, titles, worked } from './shows.js';
+import { GROUPS, costOf, daily, divOf, divOfKey, keyOf, kindOf, levelOf, mark, titles, worked } from './shows.js';
 
 const SEVERAL = 3;
 const LABEL = { service: 'Service events', industry: 'Industry events', realtor: 'Realtor', mall: 'Malls', other: 'Other' };
@@ -158,7 +158,7 @@ export const eventRows = once('eventRows', (state, year) => {
   const by = new Map(), title = titles(state), put = (e, side) => { const k = keyOf(state, e); if (!by.has(k)) by.set(k, { now: [], before: [] }); by.get(k)[side].push(e); };
   for (const e of inYear(state, year).filter(worked)) put(e, 'now');
   for (const e of inYear(state, year - 1).filter(worked)) put(e, 'before');
-  const more = ({ now, before }) => { const t = totals(now); return { orders: t.orders, average: t.average, each: t.each, months: [...new Set((now.length ? now : before).map((e) => e.month))].sort((a, b) => a - b) }; };
+  const more = ({ now, before }) => { const t = totals(now); return { orders: t.orders, average: t.average, each: t.each, ...daily(now), months: [...new Set((now.length ? now : before).map((e) => e.month))].sort((a, b) => a - b) }; };
   const shows = byEvent(state, year).map((r) => ({ ...r, kind: 'show', ...more(by.get(r.key)) }));
   const rest = [...by].filter(([key, r]) => r.now.length && kindOf(state, key) !== 'show').map(([key, r]) => {
     const kind = kindOf(state, key), m = more(r);

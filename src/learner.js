@@ -1,7 +1,10 @@
-// Learns where each level starts from a few answers. shows: [{ x: typical sales, n: dates a season }], best level = 0.
+// Learns where each level starts from a few answers. shows: [{ x: typical sales, n: dates a season, days: how long a date runs }], best level = 0.
+// What a show sells in a day says more about its level than the whole of it, and the whole still says a little: on a real division this
+// mix was right more often than either alone.
+const PER_DAY = 0.75;
 export function learner(S, L, N = 2500) {
   let r = 7; const rnd = () => { r = (r * 48271) % 2147483647; return r / 2147483647; };
-  const X = S.map((s) => Math.log(Math.max(1, s.x))), D = X.slice().sort((a, b) => b - a), n = S.length;
+  const big = S.map((s) => Math.log(Math.max(1, s.x))), X = S.map((s, i) => big[i] - PER_DAY * Math.log(s.days || 1)), D = X.slice().sort((a, b) => b - a), n = S.length;
   const at = (u) => { const p = Math.min(n - 1, Math.max(0, u * (n - 1))), i = Math.floor(p); return D[i] + (D[Math.min(n - 1, i + 1)] - D[i]) * (p - i); };
   // many possible ways this person might draw the lines: small top, wider middle, everything else below
   const W = Array.from({ length: N }, () => {
@@ -28,8 +31,8 @@ export function learner(S, L, N = 2500) {
       const k = Object.keys(A).length, free = S.map((_, i) => i).filter((i) => A[i] == null && !skip[i]);
       if (!free.length) return -1;
       const max = (f) => free.reduce((b, i) => (f(i) > f(b) ? i : b));
-      if (k === 0) return max((i) => X[i]);
-      if (k === 1) { const i = max((j) => S[j].n * 100 + X[j]); if (S[i].n > 1) return i; }
+      if (k === 0) return max((i) => big[i]);
+      if (k === 1) { const i = max((j) => S[j].n * 100 + big[j]); if (S[i].n > 1) return i; }
       const w = weigh(A), o = odds(w);
       return max((i) => H(o[i]) - HP[i].reduce((t, h, j) => t + h * w[j], 0)); // the answer that would teach the most
     },

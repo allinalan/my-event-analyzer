@@ -97,21 +97,23 @@ export function finish(state, quiz, fixes = quiz.fixes) {
 
 // ---- a tier fixed by hand: which others look like it ----
 
-const NAMES_ALIKE = 0.5, TIMES_BIGGER = 2, SURE_ENOUGH = 0.8, MOST_LIKE_IT = 5;
+const NAMES_ALIKE = 0.5, TIMES_BIGGER = 2, SURE_ENOUGH = 0.8, MOVED = 0.02, MOST_LIKE_IT = 5;
 /**
  * After a pick by hand, the guesses it puts in doubt, biggest first: [{ key, show, from, to, like, as }]. like: 'name' (nearly the same name and about
- * the same size) or 'size' (going by every pick so far). On a real division about two in three were wrong before: good enough to ask about, not to change
+ * the same size, and not one that sells more a day than a show that went down, or less than one that went up) or 'size' (this pick made
+ * that tier likelier for it, going by every pick so far). On a real division about seven in ten were wrong before: good enough to ask about, not to change
  * without asking. So nothing here changes anything.
  */
 export function likeIt(state, key) {
   const shows = showList(state), me = shows.find((s) => s.key === key), at = shows.map((s) => levelOf(state, s.key)), place = (i) => (at[i] ? state.levels.findIndex((l) => l.id === at[i].level) : -1), mine = shows.indexOf(me);
   if (!me || at[mine]?.by !== 'you' || place(mine) < 0) return [];
   const known = {}; shows.forEach((s, i) => { if (at[i]?.by === 'you' && place(i) >= 0) known[i] = place(i); });
-  const G = learnerFor(shows, state.levels.length).guess(known), to = place(mine), id = (l) => state.levels[l].id;
+  const it = learnerFor(shows, state.levels.length), { [mine]: _, ...others } = known, G = it.guess(known), before = it.guess(others), to = place(mine), id = (l) => state.levels[l].id;
+  const aDay = (s) => s.x / s.days, follows = (show, was) => (to > was ? aDay(show) <= aDay(me) : aDay(show) >= aDay(me));
   return shows.flatMap((show, i) => {
     const was = place(i); if (at[i]?.by !== 'guess' || was < 0) return [];
-    if (was !== to && alike(show.name, me.name) >= NAMES_ALIKE && Math.max(show.x, me.x) <= TIMES_BIGGER * Math.min(show.x, me.x)) return [{ key: show.key, show, from: id(was), to: id(to), like: 'name', as: me.name }];
-    return G[i].l !== was && G[i].sure >= SURE_ENOUGH ? [{ key: show.key, show, from: id(was), to: id(G[i].l), like: 'size' }] : [];
+    if (was !== to && alike(show.name, me.name) >= NAMES_ALIKE && Math.max(show.x, me.x) <= TIMES_BIGGER * Math.min(show.x, me.x) && follows(show, was)) return [{ key: show.key, show, from: id(was), to: id(to), like: 'name', as: me.name }];
+    return was !== to && G[i].l === to && G[i].sure >= SURE_ENOUGH && G[i].o[to] - before[i].o[to] >= MOVED ? [{ key: show.key, show, from: id(was), to: id(to), like: 'size' }] : [];
   }).slice(0, MOST_LIKE_IT);
 }
 
@@ -139,8 +141,8 @@ export function newYear(state, year) {
   for (const show of showList(state, year)) {
     const at = levelOf(state, show.key), l = at && at.by !== 'rule' ? place(at.level) : -1;
     if (l < 1 || state.shows[show.key]?.asked === year) continue;
-    const above = state.levels[l - 1], bar = middle(last.filter((s) => levelOf(state, s.key)?.level === above.id).map((s) => s.x));
-    if (bar != null && show.x >= bar) ask.push({ key: show.key, show, level: at.level, why: `You had it as ${state.levels[l].name}. This year it did ${money(show.x)}${show.dates > 1 ? ' a date' : ''}, as big as your ${above.name} shows.` });
+    const above = state.levels[l - 1], best = last.filter((s) => levelOf(state, s.key)?.level === above.id), bar = middle(best.map((s) => s.x));
+    if (bar != null && show.x >= bar && show.x / show.days >= middle(best.map((s) => s.x / s.days))) ask.push({ key: show.key, show, level: at.level, why: `You had it as ${state.levels[l].name}. This year it did ${money(show.x)}${show.dates > 1 ? ' a date' : ''}, as big as your ${above.name} shows.` });
   }
   ask.sort((a, b) => b.show.x - a.show.x);
 

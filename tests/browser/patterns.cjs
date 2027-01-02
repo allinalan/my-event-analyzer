@@ -4,7 +4,7 @@ const assert = require('assert'), { open, run, lands } = require('./serve.cjs'),
 const go = (page, to) => page.evaluate((t) => { location.hash = t; }, to), tidy = (t) => t.replace(/\s+/g, ' ').trim();
 const held = (page, key) => page.evaluate(async (k) => { const { deviceStore } = await import('/src/store-device.js'), s = (await deviceStore().open()).state.shows[k]; return s ? { level: s.level, by: s.by } : null; }, key);
 const HOME = 'Harbor County Home & Garden Show', KEY = 'harbor county home garden show';
-const more = (y) => [[HOME, `${y}-01-10`, 52000], [HOME, `${y}-10-02`, 43000], ['Harbor Lakes Quilt Market', `${y}-03-03`, 5200], ['Summit Lakes Quilt Market', `${y}-04-04`, 4700]];
+const more = (y) => [[HOME, `${y}-01-10`, 52000], [HOME, `${y}-10-02`, 43000], ['Harbor Lakes Quilt Market', `${y}-03-03`, 5200], ['Summit Lakes Quilt Market', `${y}-04-04`, 5600], ['Harbor County Fair', `${y}-04-10`, 24900, 60, `${y}-04-20`]];
 async function opened({ browser, site }, { to = 'shows/2026', width = 1280 } = {}) {
   const page = await open(browser, null, { width, height: width < 500 ? 812 : 900, ...(width < 500 && { touch: true }) }); await page.clock.setFixedTime(new Date('2026-12-30T12:00:00Z')); await page.goto(site.url);
   const file = await backup([[await yearOf(2025, { grow: 0.9, more: more(2025) }), '2026-01-04'], [await yearOf(2026, { more: more(2026) }), '2026-12-30']], (s, S) => { for (const k of ['harbor lakes quilt market', 'summit lakes quilt market']) s = { ...s, shows: { ...s.shows, [k]: { level: 'l3', by: 'guess' } } }; return s; });
@@ -37,6 +37,13 @@ run('patterns', {
     const page = await opened(t); await (await asked(page)).click(); const box = page.locator('.asks'); await box.getByRole('button', { name: 'Not now' }).click(); await box.waitFor({ state: 'detached' }); assert.deepEqual(await held(page, 'summit lakes quilt market'), { level: 'l3', by: 'guess' });
     await row(page, 'Harbor Lakes').locator('.c-tier button').click(); await page.getByRole('group', { name: 'Tier for Harbor Lakes Quilt Market' }).getByRole('button', { name: 'Elite' }).click(); await page.locator('.said-so').waitFor(); await page.waitForTimeout(500);
     const again = page.locator('.said-so .more'); if (await again.count()) { await again.click(); assert.equal(await box.locator('.row', { hasText: 'Summit Lakes' }).count(), 0); await page.keyboard.press('Escape'); await box.waitFor({ state: 'detached' }); } assert.deepEqual(page.problems, []);
+  },
+  'what it sold a day is there where a tier is picked, and in its story': async (t) => {
+    const page = await opened(t), fair = row(page, 'Harbor County Fair'); await fair.locator('.c-tier button').click(); await page.locator('.fix').getByText('It sold $2,264 a day over 11 days.').waitFor(); await page.keyboard.press('Escape');
+    await fair.getByRole('link').first().click(); assert.match(tidy(await page.locator('.story .trio').textContent()), /Sales per day\s?\$2,264/); await go(page, 'rules'); await page.getByText(/Apr · 11 days · about \$24,900, \$2,264 a day/).first().waitFor(); assert.deepEqual(page.problems, []);
+  },
+  'the message steps aside when the next tier is opened, so it never covers the choices': async (t) => {
+    const page = await opened(t, { width: 375 }); await asked(page); await row(page, 'Summit Lakes').locator('.c-tier button').click(); await page.getByRole('group', { name: 'Tier for Summit Lakes Quilt Market' }).waitFor(); await page.locator('.said-so').waitFor({ state: 'detached', timeout: 2000 }); assert.deepEqual(page.problems, []);
   },
   'Undo still works on a message that offers more': async (t) => {
     const page = await opened(t); await asked(page); await page.locator('.said-so').getByRole('button', { name: 'Undo' }).click(); await lands(() => held(page, 'harbor lakes quilt market'), { level: 'l3', by: 'guess' }); assert.equal(await page.locator('.said-so').count(), 0); assert.deepEqual(page.problems, []);
